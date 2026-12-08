@@ -315,6 +315,176 @@ export const CASES: Case[] = [
     solution:
       "Carl said only the manager knew the combination, but Nina watched Carl reset it himself last month. And Owen heard the safe beep open at one oh five when Carl was alone in the control room. The money left in his gym bag.",
   },
+  {
+    id: "museum",
+    title: "The Midnight Mummy Mask",
+    briefing:
+      "Tonight's case. At the Briar Hill Museum, a golden funeral mask disappeared from the Egypt gallery during the members' night party. The motion alarm in that gallery was switched off at ten forty. " +
+      "Three people had access. Professor Iris Wendt, the curator. Danny Cole, the security guard. And Margot Lyle, a wealthy collector and party guest. " +
+      "Press one for Iris, two for Danny, three for Margot, or say a name. Zero brings you back to me. " +
+      "Tell me who did it, and what gave them away.",
+    culprit: "iris",
+    suspects: [
+      {
+        id: "iris",
+        name: "Professor Iris Wendt",
+        aliases: ["iris", "wendt", "professor", "curator", "the curator"],
+        digit: "1",
+        voice: "en-US-Chirp3-HD-Leda",
+        role: "Curator of the Egypt gallery",
+        style: "Precise, academic, a little impatient, corrects people's facts, says 'frankly'.",
+        alibi: "I was giving my speech in the main hall from ten thirty until eleven. Everyone heard me.",
+        truth:
+          "Her speech ended early, at ten thirty-five, because the microphone failed. At ten forty she used her own alarm code to switch off the gallery motion alarm, swapped the real mask for a replica she had made, and hid the real one in a crate marked 'repair' in her office. " +
+          "She plans to sell it abroad because the museum is cutting her department. She has a small fresh scratch on her right hand from the display case latch.",
+        knows: [
+          "She will say the collector Margot Lyle has 'bought stolen antiquities before'.",
+          "She will say the guard Danny was 'nowhere to be seen' around eleven.",
+        ],
+        crackWhen:
+          "the caller points out her speech ended early at ten thirty-five because the microphone died, OR that the alarm log shows the curator's own code switched off the alarm at ten forty",
+        crackLine:
+          "Frankly, I'm almost relieved. Yes. The microphone died and I had five free minutes. My code, my gallery. They were closing my department. The real mask is in the repair crate in my office.",
+      },
+      {
+        id: "danny",
+        name: "Danny Cole",
+        aliases: ["danny", "cole", "guard", "security guard", "the guard"],
+        digit: "2",
+        voice: "en-US-Chirp3-HD-Orus",
+        role: "Night security guard",
+        style: "Young, earnest, a bit slow, says 'sir' or 'ma'am', proud of his job.",
+        alibi: "I was at the front desk watching the cameras the whole night.",
+        truth:
+          "He left the front desk from ten fifty to eleven ten to watch the end of a football game on his phone in the staff kitchen, which is against the rules. " +
+          "The alarm panel at the front desk keeps a log. When he got back he saw the log entry: 'Egypt gallery alarm off, ten forty, code number three, Wendt'. He assumed the curator was doing maintenance.",
+        secret: "He sneaked off to watch a football game in the kitchen. He first insists he never left the desk.",
+        knows: [
+          "The alarm log says the Egypt gallery alarm was switched off at ten forty with code number three, which belongs to Professor Wendt.",
+          "Each staff member has their own alarm code; Margot Lyle, as a guest, has no code at all.",
+          "The gallery cameras were pointed at the party for the members' night, not at the display case.",
+        ],
+      },
+      {
+        id: "margot",
+        name: "Margot Lyle",
+        aliases: ["margot", "lyle", "collector", "the collector", "guest"],
+        digit: "3",
+        voice: "en-US-Chirp3-HD-Aoede",
+        role: "Wealthy art collector and museum donor",
+        style: "Grand, amused, aristocratic, a bit flirtatious, calls the caller 'my dear'.",
+        alibi: "I was at the party listening to that dreary speech, darling, like everybody else.",
+        truth:
+          "She was at the party. She is hiding that ten years ago she was fined for buying an artefact with fake papers, which embarrasses her deeply. " +
+          "She noticed the professor's speech ended early, at about ten thirty-five, because the microphone went dead, and the professor walked off toward the galleries instead of the bar.",
+        secret: "She was once fined for buying an artefact with forged papers. She gets prickly if asked about her collection's history.",
+        knows: [
+          "The professor's speech ended at about ten thirty-five when the microphone died, not at eleven.",
+          "After the microphone died, the professor walked toward the Egypt gallery, not back to the party.",
+          "She noticed a fresh scratch on the professor's right hand later in the evening.",
+        ],
+      },
+    ],
+    clues: [
+      {
+        id: "speech",
+        description: "Iris says she spoke until eleven, but the microphone died and the speech ended at ten thirty-five.",
+        keywords: [["speech", "microphone", "mic", "talk"], ["early", "died", "dead", "ended", "stopped", "thirty five", "35", "lie", "lied"]],
+      },
+      {
+        id: "code",
+        description: "The alarm log shows Professor Wendt's own code switched the gallery alarm off at ten forty.",
+        keywords: [["code", "alarm", "log", "panel"]],
+      },
+    ],
+    solution:
+      "The professor claimed she spoke until eleven, but her microphone died at ten thirty-five and Margot saw her head for the gallery. Five minutes later the alarm log shows her own code switching the alarm off. The real mask is in the repair crate in her office.",
+  },
+  {
+    id: "bakery",
+    title: "The Snowed-In Bakery",
+    briefing:
+      "Tonight's case. During last night's snowstorm, someone emptied the till at Pemberton's Bakery, eight hundred dollars, between midnight and six a.m. The back door was unlocked with a key. Fresh snow stopped falling at two a.m. " +
+      "Three people have keys. Rosa Pemberton, the owner's daughter. Gus Hale, the head baker. And Tobias Kent, the delivery driver. " +
+      "Press one for Rosa, two for Gus, three for Tobias, or say a name. Zero brings you back to me. " +
+      "Tell me who did it, and what gave them away.",
+    culprit: "tobias",
+    suspects: [
+      {
+        id: "rosa",
+        name: "Rosa Pemberton",
+        aliases: ["rosa", "daughter", "owner's daughter"],
+        digit: "1",
+        voice: "en-US-Chirp3-HD-Kore",
+        role: "The owner's daughter, runs the front counter",
+        style: "Bright, sarcastic, protective of her family's shop, talks quickly.",
+        alibi: "I was at home asleep. I didn't come in till seven.",
+        truth:
+          "She was asleep at home. She hides that she has been taking twenty dollars from the till now and then to pay for driving lessons, and always meant to pay it back. " +
+          "She knows the till is counted and locked every night at ten, so it had eight hundred dollars in it.",
+        secret: "She has quietly borrowed small amounts from the till for driving lessons. Ashamed, she admits it if pressed.",
+        knows: [
+          "When she arrived at seven, there was one set of boot prints in the snow from the back alley to the back door, and none leading away again on top of the snow, only a set going to the delivery van spot.",
+          "The prints were from big boots with a zigzag tread.",
+          "Tobias's delivery van was parked behind the shop at seven, completely clear of snow while every other car had a thick layer.",
+        ],
+      },
+      {
+        id: "gus",
+        name: "Gus Hale",
+        aliases: ["gus", "hale", "baker", "head baker"],
+        digit: "2",
+        voice: "en-US-Chirp3-HD-Charon",
+        role: "Head baker, starts work at five a.m.",
+        style: "Big, gentle, grumpy before coffee, talks about bread a lot.",
+        alibi: "I got in at five, same as every day. Started the ovens. Didn't touch the till.",
+        truth:
+          "He arrived at five as usual and started baking. He hides that he overslept and actually arrived at five forty, then lied on his time sheet. " +
+          "When he arrived, the back door was already unlocked, and he assumed he'd forgotten to lock it himself the night before, so he said nothing.",
+        secret: "He was forty minutes late and fudged his time sheet. Admits it sheepishly if pressed about his arrival time.",
+        knows: [
+          "At about five forty the back door was already unlocked.",
+          "Tobias the driver phoned him at eleven p.m. saying he was snowed in at his sister's place across town and might be late.",
+          "Gus wears soft-soled kitchen clogs, never boots, and so does Rosa wear sneakers.",
+        ],
+      },
+      {
+        id: "tobias",
+        name: "Tobias Kent",
+        aliases: ["tobias", "kent", "driver", "delivery driver", "toby"],
+        digit: "3",
+        voice: "en-US-Chirp3-HD-Fenrir",
+        role: "Delivery driver",
+        style: "Friendly, chatty, jokey, a bit too relaxed, calls the caller 'boss'.",
+        alibi: "I was snowed in at my sister's place across town all night. Didn't get out till eight this morning.",
+        truth:
+          "He drove to the bakery at about three a.m., after the snow had stopped, let himself in the back door with his key, emptied the till, and walked out to his van, then parked the van behind the shop at about six thirty so it looked like a normal morning. " +
+          "He owes money on the van. He wears big work boots with a zigzag tread.",
+        knows: [
+          "He will suggest Gus 'always forgets to lock up' and Rosa 'is always short at the till'.",
+          "He will insist the roads were completely closed all night.",
+        ],
+        crackWhen:
+          "the caller points out his van was clear of snow behind the shop in the morning even though he claims he was snowed in, OR that the only boot prints were zigzag-tread work boots on top of the fresh snow after it stopped at two",
+        crackLine:
+          "Ah, boss. Yeah. The van. The snow stopped at two and I went in at three. I'm behind on the van payments. The money's in the glovebox. Sorry.",
+      },
+    ],
+    clues: [
+      {
+        id: "van",
+        description: "Tobias's van was clear of snow at seven, so it arrived after the snow stopped, not stuck across town.",
+        keywords: [["van", "car", "truck"], ["snow", "clear", "clean", "parked", "behind"]],
+      },
+      {
+        id: "boots",
+        description: "The only prints in the fresh snow were zigzag-tread work boots, which Tobias wears; Gus wears clogs and Rosa sneakers.",
+        keywords: [["boot", "boots", "prints", "footprints", "tread", "zigzag", "tracks"]],
+      },
+    ],
+    solution:
+      "Tobias said he was snowed in across town, but his van sat behind the shop without a flake on it, so it came after the snow stopped at two. And the only prints in that fresh snow were zigzag work boots. Gus wears clogs and Rosa wears sneakers. The money was in his glovebox.",
+  },
 ];
 
 /** Case of the day: rotates at midnight UTC. */
