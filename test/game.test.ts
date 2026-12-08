@@ -1,0 +1,179 @@
+import { describe, expect, it } from "vitest";
+import { CASES, caseById, caseForDate } from "../src/cases";
+import { MarkerFilter, type ChatMessage } from "../src/llm";
+import { matchClues, routeDigit, routeSpeech, score } from "../src/router";
+import { CallSession, type Outgoing } from "../src/session";
+import { MemoryStore, dayNumber, mergeBoard } from "../src/store";
+import { conversationRelayTwiml, twilioSignature, validTwilioRequest } from "../src/twilio";
+
+const violin = caseById("violin")!;
+
+describe("cases", () => {
+  it("are internally consistent", () => {
+    for (const c of CASES) {
+      const ids = c.suspects.map((s) => s.id);
+      expect(ids).toContain(c.culprit);
+      expect(new Set(c.suspects.map((s) => s.digit)).size).toBe(c.suspects.length);
+      const culprit = c.suspects.find((s) => s.id === c.culprit)!;
+      expect(culprit.crackWhen && culprit.crackLine).toBeTruthy();
+      expect(culprit.secret).toBeUndefined();
+      for (const s of c.suspects.filter((s) => s.id !== c.culprit)) expect(s.secret).toBeTruthy();
+      expect(c.clues.length).toBeGreaterThan(0);
+      expect(c.briefing.split(" ").length).toBeLessThan(110);
+    }
+  });
+  it("rotate daily", () => {
+    const a = caseForDate(new Date("2027-01-01T12:00:00Z"));
+    const b = caseForDate(new Date("2027-01-02T12:00:00Z"));
+    expect(a.id).not.toBe(b.id);
+  });
+});
+
+describe("router", () => {
+  it("routes digits", () => {
+    expect(routeDigit(violin, "2")).toMatchObject({ kind: "connect", suspect: { id: "leo" } });
+    expect(routeDigit(violin, "0").kind).toBe("desk");
+  });
+  it("connects by name from the desk", () => {
+    expect(routeSpeech(violin, "Put me through to the bartender please", null)).toMatchObject({ kind: "connect", suspect: { id: "leo" } });
+  });
+  it("does not switch line when a suspect is merely mentioned", () => {
+    expect(routeSpeech(violin, "Ruth says the phones were dead, so where were you really?", "felix").kind).toBe("talk");
+  });
+  it("switches line on an explicit short request", () => {
+    expect(routeSpeech(violin, "Let me talk to Ruth", "felix")).toMatchObject({ kind: "connect", suspect: { id: "ruth" } });
+  });
+  it("recognises an accusation at the desk", () => {
+    const i = routeSpeech(violin, "It was Felix, the lobby phones were dead so he lied", null);
+    expect(i).toMatchObject({ kind: "accuse", suspect: { id: "felix" } });
+  });
+  it("matches clues", () => {
+    expect(matchClues(violin, "the phones were dead because of the storm").map((c) => c.id)).toEqual(["phones"]);
+    expect(matchClues(violin, "Leo saw a grey coat and a silver car").map((c) => c.id)).toEqual(["coat"]);
+    expect(matchClues(violin, "he just seems shifty")).toEqual([]);
+  });
+  it("scores", () => {
+    expect(score({ correct: false, cluesMatched: 2, questions: 3, seconds: 60, cracked: true })).toBe(0);
+    const fast = score({ correct: true, cluesMatched: 1, questions: 4, seconds: 100, cracked: false });
+    const slow = score({ correct: true, cluesMatched: 1, questions: 20, seconds: 600, cracked: false });
+    expect(fast).toBeGreaterThan(slow);
+  });
+});
+
+describe("marker filter", () => {
+  it("strips markers split across chunks", () => {
+    const f = new MarkerFilter();
+    const out = ["Fine. It's in my trunk. [", "[CRAC", "KED]", "]"].map((c) => f.push(c)).join("") + f.end();
+    expect(out).toBe("Fine. It's in my trunk. ");
+    expect(f.markers).toEqual(["CRACKED"]);
+  });
+  it("keeps single brackets", () => {
+    const f = new MarkerFilter();
+    expect(f.push("a [b] c") + f.end()).toBe("a [b] c");
+  });
+});
+
+describe("twilio", () => {
+  it("validates signatures", async () => {
+    const params = { CallSid: "CA1", From: "+15550001111" };
+    const sig = await twilioSignature("token", "https://x.dev/voice", params);
+    expect(await validTwilioRequest("token", "https://x.dev/voice", params, sig)).toBe(true);
+    expect(await validTwilioRequest("token", "https://x.dev/voice", { ...params, From: "+1" }, sig)).toBe(false);
+  });
+  it("builds TwiML with escaping", () => {
+    const x = conversationRelayTwiml({ wsUrl: "wss://a/relay", greeting: `Tonight's "case" & more`, voice: "v", caseId: "violin" });
+    expect(x).toContain("Tonight&apos;s &quot;case&quot; &amp; more");
+    expect(x).toContain('<Parameter name="caseId" value="violin"/>');
+  });
+});
+
+describe("leaderboard", () => {
+  it("keeps one best entry per caller", () => {
+    let b = mergeBoard([], { id: "a", name: "A", points: 500, seconds: 100, questions: 5 });
+    b = mergeBoard(b, { id: "a", name: "A", points: 400, seconds: 50, questions: 5 });
+    b = mergeBoard(b, { id: "b", name: "B", points: 900, seconds: 50, questions: 5 });
+    expect(b.map((e) => [e.id, e.points])).toEqual([["b", 900], ["a", 500]]);
+  });
+});
+
+// ---------------------------------------------------------------- full call
+
+function fakeLlm(script: (msgs: ChatMessage[]) => string) {
+  return async function* (msgs: ChatMessage[]) {
+    const text = script(msgs);
+    for (const w of text.split(/(?<= )/)) yield w;
+  };
+}
+
+describe("call session", () => {
+  it("plays a full winning call", async () => {
+    const out: Outgoing[] = [];
+    const store = new MemoryStore();
+    let t = new Date("2027-01-05T20:00:00Z");
+    const s = new CallSession({
+      send: (m) => out.push(m),
+      store,
+      case: violin,
+      salt: "s",
+      now: () => t,
+      llm: fakeLlm((msgs) => {
+        const sys = msgs[0]!.content;
+        const last = msgs[msgs.length - 1]!.content.toLowerCase();
+        if (sys.startsWith("You are Felix") && last.includes("phones were dead")) {
+          return "All right! The phones were dead. I took it. [[CRACKED]]";
+        }
+        if (sys.startsWith("You are Ruth")) return "Darling, the lobby phones were dead all night. ";
+        return "Felix Arden speaking. How may I help? ";
+      }),
+    });
+    await s.handle({ type: "setup", from: "+15551234567", callSid: "CA1" });
+    await s.handle({ type: "dtmf", digit: "1" });
+    expect(s.state.line).toBe("ruth");
+    await s.handle({ type: "prompt", voicePrompt: "Did you call anyone on your break?", last: true });
+    await s.handle({ type: "dtmf", digit: "3" });
+    expect(s.state.line).toBe("felix");
+    await s.handle({ type: "prompt", voicePrompt: "The lobby phones were dead, Felix.", last: true });
+    expect(s.state.cracked).toEqual(["felix"]);
+    // No spoken marker ever reaches Twilio.
+    expect(out.some((m) => m.type === "text" && m.token.includes("[["))).toBe(false);
+    // Voice switches happened.
+    expect(out.filter((m) => m.type === "language").length).toBeGreaterThanOrEqual(3);
+
+    await s.handle({ type: "dtmf", digit: "0" });
+    t = new Date(t.getTime() + 180_000);
+    await s.handle({ type: "prompt", voicePrompt: "It was Felix.", last: true });
+    expect(s.state.solved).toBe(true); // cracked culprit counts as evidence
+    const board = await store.board(dayNumber(t));
+    expect(board).toHaveLength(1);
+    expect(board[0]!.name).toBe("Detective ••67");
+  });
+
+  it("asks for evidence, then rejects a wrong suspect twice", async () => {
+    const out: Outgoing[] = [];
+    const s = new CallSession({ send: (m) => out.push(m), store: new MemoryStore(), case: violin, salt: "s", llm: fakeLlm(() => "Hm. ") });
+    await s.handle({ type: "setup", from: "+15550000000" });
+    await s.handle({ type: "prompt", voicePrompt: "I think it was Leo", last: true });
+    expect(out.at(-1)).toMatchObject({ type: "text", token: expect.stringContaining("What gave them away") });
+    await s.handle({ type: "prompt", voicePrompt: "he left the bar and lied about the phone", last: true });
+    expect(s.state.strikes).toBe(1);
+    await s.handle({ type: "prompt", voicePrompt: "It was Ruth because the phones were dead", last: true });
+    expect(s.state.strikes).toBe(2);
+    expect(out.at(-1)).toMatchObject({ token: expect.stringContaining("It was Felix Arden") });
+  });
+
+  it("survives an LLM failure", async () => {
+    const out: Outgoing[] = [];
+    const s = new CallSession({
+      send: (m) => out.push(m),
+      store: new MemoryStore(),
+      case: violin,
+      salt: "s",
+      llm: async function* () {
+        throw new Error("boom");
+      },
+    });
+    await s.handle({ type: "setup" });
+    await s.handle({ type: "dtmf", digit: "2" });
+    expect(out.at(-1)).toMatchObject({ type: "text", last: true, token: expect.stringContaining("crackled") });
+  });
+});

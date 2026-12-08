@@ -1,0 +1,21 @@
+{
+  "name": "alibi-line",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Alibi Line: a phone-call murder-mystery hotline. Interrogate AI suspects in real time over a Twilio ConversationRelay voice call.",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8787",
+    "deploy": "wrangler deploy",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "sim": "node tools/sim.mjs"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261203.1",
+    "typescript": "^5.6.0",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.0.0",
+    "ws": "^8.18.0"
+  }
+}
