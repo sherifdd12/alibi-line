@@ -37,7 +37,7 @@ https://alibi-line.sherifdd.workers.dev/voice
 ```
 - تحط توكن تويليو كسر في كلاود فلير بنفسك (الأمر ده هيسألك عنه):
 ```
-cd "E:\My Digital Productlibi-line"; npx wrangler secret put TWILIO_AUTH_TOKEN
+cd "E:\My Digital Product\alibi-line"; npx wrangler secret put TWILIO_AUTH_TOKEN
 ```
 - رفع الكود على جيت هب كمستودع عام (شرط المسابقة).
 - فيديو أقل من ٣ دقايق على يوتيوب.
