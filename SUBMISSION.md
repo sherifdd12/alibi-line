@@ -29,7 +29,7 @@ When you think you know, you tell the sergeant who did it and why. She checks yo
 
 ## Accomplishments
 - A full mystery you can solve in about five minutes with nothing but your voice.
-- Five hand-written cases, 18 automated tests including full simulated calls, and a terminal phone simulator for testing without a phone.
+- Seven hand-written cases, 18 automated tests including full simulated calls, and a terminal phone simulator for testing without a phone.
 
 ## What we learned
 On the phone, latency and turn-taking matter more than clever prompts. Deterministic call control plus a streaming LLM for dialogue is a good split.

@@ -485,6 +485,173 @@ export const CASES: Case[] = [
     solution:
       "Tobias said he was snowed in across town, but his van sat behind the shop without a flake on it, so it came after the snow stopped at two. And the only prints in that fresh snow were zigzag work boots. Gus wears clogs and Rosa wears sneakers. The money was in his glovebox.",
   },
+  {
+    id: "kennel",
+    title: "The Silent Kennel",
+    briefing:
+      "Tonight's case. At the Riverside Dog Show, Duchess, a champion greyhound worth a fortune, vanished from a locked kennel between six and seven this morning. The door was opened with a keycard. " +
+      "Three people were nearby. Pearl Whitlock, a rival handler. Doctor Amos Kline, the show vet. And Benny Shaw, the groundskeeper. " +
+      "Press one for Pearl, two for the doctor, three for Benny, or say a name. Zero brings you back to me. " +
+      "Tell me who did it, and what gave them away.",
+    culprit: "amos",
+    suspects: [
+      {
+        id: "pearl",
+        name: "Pearl Whitlock",
+        aliases: ["pearl", "whitlock", "handler", "rival", "rival handler"],
+        digit: "1",
+        voice: "en-US-Chirp3-HD-Leda",
+        role: "Rival dog handler who shows poodles",
+        style: "Prim, competitive, gossipy, calls everyone 'dear', proud of her poodles.",
+        alibi: "I was in my trailer all morning, brushing my poodles. I never went near that kennel.",
+        truth:
+          "She was in her trailer by the parking lot all morning. She hides that she gave her own poodle a calming treat before judging, which is against show rules. " +
+          "Her trailer window faces the kennel and the staff parking lot.",
+        secret: "She slipped her poodle a calming treat, which breaks show rules. She gets flustered and admits it if asked what she fed her dogs.",
+        knows: [
+          "Duchess barks at everyone who comes near her kennel, even Pearl, every single morning.",
+          "At about six thirty the kennel was completely silent, which she noticed because it never is.",
+          "At six forty she saw a green station wagon with 'Kline Veterinary' painted on the door leave the staff lot, with a blanket over something on the back seat.",
+        ],
+      },
+      {
+        id: "amos",
+        name: "Amos Kline",
+        aliases: ["amos", "kline", "doctor", "the doctor", "doctor kline", "vet", "the vet"],
+        digit: "2",
+        voice: "en-US-Chirp3-HD-Charon",
+        role: "The show's official veterinarian",
+        style: "Calm, kindly, grandfatherly, uses medical words, slightly condescending.",
+        alibi: "I was at my clinic in town treating a sick horse until seven. I didn't get to the show until seven fifteen.",
+        truth:
+          "He arrived at six thirty, opened the kennel with his vet keycard, and led Duchess out. She knows him and loves him, so she didn't bark. " +
+          "He drove away at six forty in his green station wagon with her under a blanket on the back seat, and sold her to a breeder overseas to cover his clinic's debts. There was no sick horse.",
+        knows: [
+          "He knows Duchess well because he has treated her since she was a puppy, but he plays that down.",
+          "He will suggest Benny the groundskeeper has a keycard and 'wanders around at odd hours'.",
+        ],
+        crackWhen:
+          "the caller says his green Kline Veterinary station wagon was seen leaving the lot at six forty, OR points out that Duchess barks at everyone but stayed silent, so it had to be someone she trusts like her own vet",
+        crackLine:
+          "She didn't make a sound. Not one. She trusted me. The clinic is drowning in debt, and the breeder paid cash. She's safe, I promise you, she's safe.",
+      },
+      {
+        id: "benny",
+        name: "Benny Shaw",
+        aliases: ["benny", "shaw", "groundskeeper", "grounds keeper", "gardener"],
+        digit: "3",
+        voice: "en-US-Chirp3-HD-Puck",
+        role: "Groundskeeper at the show grounds",
+        style: "Young, mumbly, easily embarrassed, says 'uh' and 'honestly' a lot.",
+        alibi: "I was mowing the far field from six o'clock. You can ask anyone, the mower's loud.",
+        truth:
+          "He never started the mower. He was asleep in the equipment shed until seven fifteen after a late night out, and his keycard hung on a hook inside the shed the whole time.",
+        secret: "He was asleep in the shed instead of mowing. He admits it, embarrassed, if asked whether anyone heard the mower.",
+        knows: [
+          "Only two keycards open the kennel: his and the vet's.",
+          "Duchess goes wild barking at him every morning, but she licks Doctor Kline's hands and wags her tail at him.",
+          "His own keycard was hanging in the shed all morning while he slept.",
+        ],
+      },
+    ],
+    clues: [
+      {
+        id: "wagon",
+        description: "Pearl saw the green Kline Veterinary station wagon leave the lot at six forty with something under a blanket, while the doctor claims he was in town.",
+        keywords: [["wagon", "car", "station", "vehicle", "lot", "blanket", "veterinary"]],
+      },
+      {
+        id: "silence",
+        description: "Duchess barks at everyone except the vet, and the kennel was silent at six thirty, so the thief was someone she trusts.",
+        keywords: [["bark", "barks", "barking", "barked", "silent", "silence", "quiet", "noise", "sound"]],
+      },
+    ],
+    solution:
+      "Duchess barks at everyone, but the kennel was dead quiet at six thirty, so it was someone she trusts, her own vet. And Pearl saw his green station wagon leave at six forty with a blanket on the back seat, while he claimed he was treating a horse in town.",
+  },
+  {
+    id: "wedding",
+    title: "The First Dance Diamond",
+    briefing:
+      "Tonight's case. At a wedding at Willow Hall, the bride's grandmother's diamond ring vanished from the gift table between eight and eight thirty, during the first dance. " +
+      "Three people could have reached it. Victor Lane, the DJ. Antoine Dubois, the caterer. And Molly Price, the maid of honor. " +
+      "Press one for Victor, two for Antoine, three for Molly, or say a name. Zero brings you back to me. " +
+      "Tell me who did it, and what gave them away.",
+    culprit: "victor",
+    suspects: [
+      {
+        id: "victor",
+        name: "Victor Lane",
+        aliases: ["victor", "lane", "dj", "the dj", "deejay", "disc jockey"],
+        digit: "1",
+        voice: "en-US-Chirp3-HD-Puck",
+        role: "The wedding DJ",
+        style: "Smooth, upbeat, talks like a radio host, calls the caller 'my friend'.",
+        alibi: "I was at my booth the whole first dance. Can't leave the decks during the big moment, my friend.",
+        truth:
+          "The first dance was a twelve minute pre-mixed track he had queued up, so he didn't need to be at the booth. " +
+          "At about eight ten he slipped across the dark hall to the gift table and pocketed the ring box, then was back at the booth before the song ended. He has gambling debts.",
+        knows: [
+          "He will hint that the caterer was 'in and out of the hall all night'.",
+          "He will insist DJs never leave their booth during a first dance.",
+        ],
+        crackWhen:
+          "the caller says his booth was seen empty during the first dance because the song was a twelve minute pre-mixed track, OR points out the gold glitter from the gift table on his black jacket sleeve",
+        crackLine:
+          "Okay, my friend, okay. Twelve minutes, lights down, nobody watching the gift table. I owe some bad people money. The ring's in my record case. Turn it down, all right?",
+      },
+      {
+        id: "antoine",
+        name: "Antoine Dubois",
+        aliases: ["antoine", "dubois", "caterer", "chef", "the chef", "cook"],
+        digit: "2",
+        voice: "en-US-Chirp3-HD-Orus",
+        role: "Caterer and chef for the wedding",
+        style: "Dramatic, proud, French-born, speaks English with the odd French word like mon dieu or non, offended by any question about his food.",
+        alibi: "I was in the kitchen plating three hundred desserts. I did not set foot in the hall.",
+        truth:
+          "He was mostly in the kitchen, but at about eight ten he stepped into the hall to check the wedding cake. " +
+          "He hides that he swapped the couple's expensive champagne for cheap sparkling wine and pocketed the difference.",
+        secret: "He served cheap sparkling wine instead of the champagne the couple paid for. He gets defensive and admits it if asked about the drinks.",
+        knows: [
+          "At about eight ten, when he checked the cake, the DJ booth was empty even though the music kept playing.",
+          "Earlier that evening the DJ joked to him that the first dance was 'a twelve minute mix, plenty of time for a smoke'.",
+        ],
+      },
+      {
+        id: "molly",
+        name: "Molly Price",
+        aliases: ["molly", "price", "maid of honor", "bridesmaid", "maid of honour"],
+        digit: "3",
+        voice: "en-US-Chirp3-HD-Aoede",
+        role: "Maid of honor and the bride's best friend",
+        style: "Emotional, talkative, loyal to the bride, a bit tipsy, says 'oh my gosh'.",
+        alibi: "I was right beside the bride the whole time, cheering during the first dance.",
+        truth:
+          "During most of the first dance she was outside in the garden, crying on the phone with her ex-boyfriend. She came back in at about eight twenty. " +
+          "That afternoon she decorated the gift table herself with gold glitter.",
+        secret: "She was outside on the phone with her ex instead of beside the bride. She admits it tearfully if asked where exactly she stood.",
+        knows: [
+          "Nothing else in the hall has gold glitter except the gift table, which she decorated herself.",
+          "Coming back in at eight twenty she bumped into Victor the DJ, and his black jacket sleeve was sparkling with gold glitter.",
+        ],
+      },
+    ],
+    clues: [
+      {
+        id: "booth",
+        description: "The DJ booth was empty during the first dance, which was a twelve minute pre-mixed track.",
+        keywords: [["booth", "decks", "mix", "track", "song", "music", "twelve"], ["empty", "left", "away", "gone", "premixed", "pre", "mix", "twelve", "nobody"]],
+      },
+      {
+        id: "glitter",
+        description: "Victor had gold glitter on his sleeve, and the only gold glitter in the hall was on the gift table.",
+        keywords: [["glitter", "sparkle", "sparkly", "sparkling", "gold"]],
+      },
+    ],
+    solution:
+      "Victor swore he never left his booth, but the first dance was a twelve minute pre-mixed track and Antoine saw the booth empty at eight ten. And Molly bumped into him at eight twenty with gold glitter on his sleeve, glitter that only came from the gift table. The ring was in his record case.",
+  },
 ];
 
 /** Case of the day: rotates at midnight UTC. */
