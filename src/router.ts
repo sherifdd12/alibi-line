@@ -76,7 +76,9 @@ export function routeSpeech(c: Case, utterance: string, current: string | null):
     return { kind: "accuse", suspect: named[0]!, reason: utterance };
   }
 
-  if (DESK_WORDS.some((w) => t.includes(` ${w}`))) return { kind: "desk" };
+  // On a suspect line only short commands go back to the desk, so "the desk clerk said..." stays in the interview.
+  const short = t.trim().split(" ").length <= 8;
+  if ((current === null || short) && DESK_WORDS.some((w) => hasWord(t, w))) return { kind: "desk" };
 
   if (current === null) {
     if (/\b(repeat|say that again|again|what was the case|remind me)\b/.test(t)) return { kind: "repeat" };

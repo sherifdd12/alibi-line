@@ -161,6 +161,19 @@ describe("call session", () => {
     expect(out.at(-1)).toMatchObject({ token: expect.stringContaining("It was Felix Arden") });
   });
 
+  it("does not loop when the follow-up reason has no evidence", async () => {
+    const out: Outgoing[] = [];
+    const s = new CallSession({ send: (m) => out.push(m), store: new MemoryStore(), case: violin, salt: "s", llm: fakeLlm(() => "Hm. ") });
+    await s.handle({ type: "setup", from: "+15550000000" });
+    await s.handle({ type: "prompt", voicePrompt: "It was Ruth", last: true });
+    await s.handle({ type: "prompt", voicePrompt: "she smoked", last: true });
+    expect(s.state.strikes).toBe(1); // wrong person, judged on the follow-up
+    await s.handle({ type: "prompt", voicePrompt: "It was Felix", last: true });
+    await s.handle({ type: "prompt", voicePrompt: "he seemed nervous", last: true });
+    expect(s.state.solved).toBe(false);
+    expect(out.at(-1)).toMatchObject({ token: expect.stringContaining("can't book Felix") });
+  });
+
   it("survives an LLM failure", async () => {
     const out: Outgoing[] = [];
     const s = new CallSession({

@@ -10,6 +10,7 @@ export interface Env {
   LLM_BASE_URL: string;
   LLM_API_KEY: string;
   LLM_MODEL: string;
+  LLM_REASONING_EFFORT?: string;
   TWILIO_AUTH_TOKEN?: string;
   CALLER_SALT?: string;
   TTS_PROVIDER?: string;
@@ -79,7 +80,7 @@ function relay(req: Request, env: Env, ctx: ExecutionContext): Response {
 
   let session: CallSession | null = null;
   let chain: Promise<void> = Promise.resolve();
-  const llm = openAiCompatibleStream({ baseUrl: env.LLM_BASE_URL, apiKey: env.LLM_API_KEY, model: env.LLM_MODEL });
+  const llm = openAiCompatibleStream({ baseUrl: env.LLM_BASE_URL, apiKey: env.LLM_API_KEY, model: env.LLM_MODEL, reasoningEffort: env.LLM_REASONING_EFFORT || undefined });
   const send = (m: unknown) => {
     try {
       server.send(JSON.stringify(m));

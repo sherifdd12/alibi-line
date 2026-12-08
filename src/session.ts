@@ -108,7 +108,7 @@ export class CallSession {
     if (this.line === null && this.pendingAccuse) {
       const s = this.pendingAccuse;
       this.pendingAccuse = null;
-      return this.accuse(s, t);
+      return this.accuse(s, t, true);
     }
     return this.act(routeSpeech(this.c, t, this.line), t);
   }
@@ -170,12 +170,19 @@ export class CallSession {
     this.say(line);
   }
 
-  private async accuse(s: Suspect, reason: string) {
+  private async accuse(s: Suspect, reason: string, followUp = false) {
     if (this.line !== null) this.toDesk("Back at the desk.");
     const clues = matchClues(this.c, reason);
     const correct = s.id === this.c.culprit;
 
-    if (clues.length === 0 && !(correct && this.cracked.has(s.id))) {
+    if (followUp && clues.length === 0 && correct && !this.cracked.has(s.id)) {
+      // Right name, no evidence after being asked: don't loop, send them back out.
+      return this.say(
+        `Maybe so, detective, but I can't book ${s.name.split(" ")[0]} on that. Find me the lie that breaks their story, then call it in again.`,
+      );
+    }
+
+    if (!followUp && clues.length === 0 && !(correct && this.cracked.has(s.id))) {
       // A name without evidence: ask for it instead of judging.
       this.pendingAccuse = s;
       return this.say(`${s.name.split(" ")[0]}, huh? A hunch won't hold up in court. What gave them away?`);
@@ -266,8 +273,10 @@ export class CallSession {
     try {
       for await (const delta of this.d.llm(messages, ac.signal)) {
         if (myTurn !== this.turn) return;
-        const clean = filter.push(delta).replace(/[*_#`~]/g, "");
+        let clean = filter.push(delta).replace(/[*_#`~]/g, "");
         if (!clean) continue;
+        // Models sometimes glue sentences ("twenty.Look"); TTS reads that badly.
+        if (/[.!?]$/.test(said) && /^[A-Z]/.test(clean)) clean = " " + clean;
         if (pending) this.d.send({ type: "text", token: pending, last: false });
         pending = clean;
         said += clean;

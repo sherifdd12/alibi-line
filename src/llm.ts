@@ -10,6 +10,8 @@ export interface LlmConfig {
   baseUrl: string; // e.g. https://api.groq.com/openai/v1
   apiKey: string;
   model: string;
+  /** For reasoning models (gpt-oss, qwen3): "none" | "low" | ... Sent as reasoning_effort. */
+  reasoningEffort?: string;
 }
 
 export type ChatStream = (messages: ChatMessage[], signal?: AbortSignal) => AsyncIterable<string>;
@@ -19,7 +21,15 @@ export function openAiCompatibleStream(cfg: LlmConfig): ChatStream {
     const res = await fetch(`${cfg.baseUrl.replace(/\/$/, "")}/chat/completions`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${cfg.apiKey}` },
-      body: JSON.stringify({ model: cfg.model, messages, stream: true, temperature: 0.8, max_tokens: 160 }),
+      body: JSON.stringify({
+        model: cfg.model,
+        messages,
+        stream: true,
+        temperature: 0.8,
+        // Reasoning tokens count against the budget, so give reasoning models room.
+        max_tokens: cfg.reasoningEffort && cfg.reasoningEffort !== "none" ? 700 : 160,
+        ...(cfg.reasoningEffort ? { reasoning_effort: cfg.reasoningEffort } : {}),
+      }),
       signal,
     });
     if (!res.ok || !res.body) {
