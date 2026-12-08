@@ -39,7 +39,7 @@ https://alibi-line.sherifdd.workers.dev/voice
 ```
 cd "E:\My Digital Product\alibi-line"; npx wrangler secret put TWILIO_AUTH_TOKEN
 ```
-- رفع الكود على جيت هب كمستودع عام (شرط المسابقة).
+✅ الكود على جيت هب (عام، MIT): https://github.com/sherifdd12/alibi-line
 - فيديو أقل من ٣ دقايق على يوتيوب.
 
 ## الخطوات اللي عليّا بعد كده

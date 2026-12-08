@@ -3,7 +3,7 @@
 **Track:** 2, The Voice-First NPC
 **Tagline:** A murder-mystery hotline. Call in, grill the suspects out loud, catch the lie.
 **Try it:** call `<PHONE>`. Web page and leaderboard: https://alibi-line.sherifdd.workers.dev
-**Code:** `<GITHUB URL>` (MIT)
+**Code:** https://github.com/sherifdd12/alibi-line (MIT)
 **Video:** `<YOUTUBE URL>`
 
 ## Inspiration
