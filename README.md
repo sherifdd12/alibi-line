@@ -29,7 +29,7 @@ Caller ──PSTN──▶ Twilio number ──POST /voice──▶ Worker retur
 
 ```bash
 npm install
-npm test                      # 17 tests: router, clues, scoring, signature, full simulated calls
+npm test                      # 18 tests: router, clues, scoring, signature, full simulated calls
 node tools/mock-llm.mjs &     # offline fake LLM on :8799 (or use a real key, below)
 printf 'LLM_API_KEY=mock\nLLM_BASE_URL=http://127.0.0.1:8799\n' > .dev.vars
 npx wrangler dev --port 8787
@@ -39,12 +39,16 @@ node tools/sim.mjs            # a fake phone call in your terminal: type what yo
 ## Deploy
 
 1. `npx wrangler kv namespace create ALIBI`, then paste the id into `wrangler.toml`.
-2. Secrets: `npx wrangler secret put LLM_API_KEY`, `TWILIO_AUTH_TOKEN`, `CALLER_SALT`.
+2. Secrets (`TWILIO_AUTH_TOKEN` turns on webhook signature checks): `npx wrangler secret put LLM_API_KEY`, `TWILIO_AUTH_TOKEN`, `CALLER_SALT`.
 3. `npx wrangler deploy`
 4. In the Twilio console, set the phone number's "A call comes in" webhook to `https://<worker>/voice` (HTTP POST).
 
-Any OpenAI-compatible chat endpoint works (`LLM_BASE_URL`, `LLM_MODEL`); the default is Groq `llama-3.3-70b-versatile` for speed.
+Any OpenAI-compatible chat endpoint works (`LLM_BASE_URL`, `LLM_MODEL`); the default is `openai/gpt-oss-120b` on Groq with `LLM_REASONING_EFFORT=low` for speed (first token in about 0.7 s).
 
 ## Writing a new case
 
 Add an entry to `src/cases.ts`. The test suite checks that the culprit exists, has a crack condition and no red-herring secret, that every innocent has one, keypad digits are unique, and the briefing fits in about 35 seconds.
+
+## License
+
+MIT
