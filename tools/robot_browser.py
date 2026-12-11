@@ -30,7 +30,12 @@ def build_wav(tmp: str) -> str:
     inputs, filters = [], []
     for i, (t, kind, text) in enumerate([s for s in SCRIPT if s[1] == "say"]):
         mp3 = os.path.join(tmp, f"s{i}.mp3")
-        subprocess.run(["edge-tts", "--voice", VOICE, "--text", text, "--write-media", mp3], check=True, capture_output=True)
+        for attempt in range(5):  # the free TTS service drops requests now and then
+            if subprocess.run(["edge-tts", "--voice", VOICE, "--text", text, "--write-media", mp3], capture_output=True).returncode == 0:
+                break
+            time.sleep(2 + attempt * 2)
+        else:
+            raise RuntimeError("edge-tts failed: " + text)
         inputs += ["-i", mp3]
         filters.append(f"[{i}:a]adelay={t * 1000}|{t * 1000}[a{i}]")
     n = len(filters)
@@ -42,7 +47,7 @@ def build_wav(tmp: str) -> str:
 
 
 def api(path: str, method: str = "GET"):
-    req = urllib.request.Request(BASE + path, method=method, headers={"authorization": f"Bearer {KEY}"})
+    req = urllib.request.Request(BASE + path, method=method, headers={"authorization": f"Bearer {KEY}", "user-agent": "alibi-line-robot/1.0"})
     with urllib.request.urlopen(req) as r:
         data = r.read()
         return json.loads(data) if r.headers.get("content-type", "").startswith("application/json") else data

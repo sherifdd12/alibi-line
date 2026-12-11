@@ -21,7 +21,7 @@ const CONNECT_WORDS = [
   "interview", "question", "get me", "call", "switch to", "next",
 ];
 const ACCUSE_PATTERNS = [
-  /\bi accuse\b/, /\baccusing\b/, /\barrest\b/, /\bdid it\b/, /\bit was\b/, /\bit's\b.*\bwho\b/,
+  /\bi accuse\b/, /\baccused?\b/, /\baccusing\b/, /\bthe (killer|murderer)\b/, /\bis a lie\b/, /\barrest\b/, /\bdid it\b/, /\bit was\b/, /\bit's\b.*\bwho\b/,
   /\bthe (thief|culprit|guilty one)\b/, /\bguilty\b/, /\bi know who\b/, /\bdone it\b/, /\btook it\b/,
   /\bstole\b/, /\bswapped\b/, /\bis lying\b/, /\bwas lying\b/,
 ];

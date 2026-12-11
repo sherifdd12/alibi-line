@@ -126,7 +126,7 @@ export class CallSession {
   private async act(intent: Intent, utterance = "") {
     switch (intent.kind) {
       case "desk":
-        if (this.line === null) return this.say("You're talking to me, detective. Say a name or press a number to grill a suspect.");
+        if (this.line === null) return this.say("You're talking to me, detective. Say a name or press a number to grill a suspect.", false);
         return this.toDesk("Back at the desk. Who's next, detective? Or are you ready to name a culprit?");
       case "connect":
         return this.connect(intent.suspect);
@@ -152,7 +152,7 @@ export class CallSession {
     if (this.line === s.id) return this.say(`You're already on the line with ${s.name.split(" ")[0]}.`);
     this.line = null;
     this.setVoice(SERGEANT.voice);
-    this.say(`Patching you through to ${s.name}.`);
+    this.say(`Patching you through to ${s.name}.`, false);
     this.line = s.id;
     this.setVoice(s.voice);
     const first = this.history(s.id).length === 0;
@@ -167,7 +167,7 @@ export class CallSession {
   private toDesk(line: string) {
     this.line = null;
     this.setVoice(SERGEANT.voice);
-    this.say(line);
+    this.say(line, false);
   }
 
   private async accuse(s: Suspect, reason: string, followUp = false) {
@@ -311,9 +311,10 @@ export class CallSession {
     }
   }
 
-  private say(text: string) {
+  /** Speak a fixed line. Switchboard lines (remember=false) stay out of the chat history, or the model starts imitating them. */
+  private say(text: string, remember = true) {
     this.d.send({ type: "text", token: text, last: true });
-    this.history(this.line).push({ role: "assistant", content: text });
+    if (remember) this.history(this.line).push({ role: "assistant", content: text });
   }
 
   private setVoice(voice: string) {

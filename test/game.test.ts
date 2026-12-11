@@ -43,6 +43,9 @@ describe("router", () => {
   it("switches line on an explicit short request", () => {
     expect(routeSpeech(violin, "Let me talk to Ruth", "felix")).toMatchObject({ kind: "connect", suspect: { id: "ruth" } });
   });
+  it("hears a misrecognised 'I accused X' addressed to the sergeant as an accusation", () => {
+    expect(routeSpeech(violin, "Sergeant, I accused Ruth.", null)).toMatchObject({ kind: "accuse", suspect: { id: "ruth" } });
+  });
   it("recognises an accusation at the desk", () => {
     const i = routeSpeech(violin, "It was Felix, the lobby phones were dead so he lied", null);
     expect(i).toMatchObject({ kind: "accuse", suspect: { id: "felix" } });
