@@ -15,6 +15,12 @@ export interface Env {
   CALLER_SALT?: string;
   TTS_PROVIDER?: string;
   PUBLIC_PHONE?: string;
+  /** "1" logs each turn (caller speech, keys, replies) for test calls; off by default. */
+  LOG_DIALOGUE?: string;
+  /** Account SID, for the test-call route only. */
+  TWILIO_ACCOUNT_SID?: string;
+  /** Bearer key for POST /admin/robot-call; unset = route disabled. */
+  TEST_CALL_KEY?: string;
   CASE_OVERRIDE?: string;
   ALIBI?: KVNamespace;
 }
@@ -69,6 +75,46 @@ export default {
     }
 
     if (url.pathname === "/health") return new Response("ok");
+
+    // Test call without a phone: Twilio dials our own number and a scripted "detective"
+    // plays the other side (TwiML below), recorded. Needs TEST_CALL_KEY; off when unset.
+    if (url.pathname === "/admin/robot-call" && req.method === "POST") {
+      if (!env.TEST_CALL_KEY || req.headers.get("authorization") !== `Bearer ${env.TEST_CALL_KEY}`)
+        return new Response("forbidden", { status: 403 });
+      if (!env.TWILIO_ACCOUNT_SID || !env.TWILIO_AUTH_TOKEN || !env.PUBLIC_PHONE)
+        return new Response("not configured", { status: 500 });
+      const num = env.PUBLIC_PHONE.replace(/[^+\d]/g, "");
+      const twiml = (await req.text()) || "<Response><Pause length=\"30\"/></Response>";
+      const body = new URLSearchParams({ To: num, From: num, Twiml: twiml, Record: "true" });
+      const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${env.TWILIO_ACCOUNT_SID}/Calls.json`, {
+        method: "POST",
+        headers: { authorization: "Basic " + btoa(`${env.TWILIO_ACCOUNT_SID}:${env.TWILIO_AUTH_TOKEN}`) },
+        body,
+      });
+      const j = (await r.json()) as Record<string, unknown>;
+      return Response.json({ status: r.status, sid: j.sid, callStatus: j.status, message: j.message });
+    }
+
+    // Status of a test call and its recordings (same key).
+    if (url.pathname === "/admin/call" && req.method === "GET") {
+      if (!env.TEST_CALL_KEY || req.headers.get("authorization") !== `Bearer ${env.TEST_CALL_KEY}`)
+        return new Response("forbidden", { status: 403 });
+      const sid = url.searchParams.get("sid") ?? "";
+      if (!/^CA[0-9a-f]{32}$/.test(sid)) return new Response("bad sid", { status: 400 });
+      const auth = { authorization: "Basic " + btoa(`${env.TWILIO_ACCOUNT_SID}:${env.TWILIO_AUTH_TOKEN}`) };
+      const base = `https://api.twilio.com/2010-04-01/Accounts/${env.TWILIO_ACCOUNT_SID}`;
+      const call = (await (await fetch(`${base}/Calls/${sid}.json`, { headers: auth })).json()) as Record<string, unknown>;
+      const recs = (await (await fetch(`${base}/Calls/${sid}/Recordings.json`, { headers: auth })).json()) as { recordings?: { sid: string; duration: string }[] };
+      const want = url.searchParams.get("audio");
+      if (want) {
+        const rec = recs.recordings?.find((x) => x.sid === want);
+        if (!rec) return new Response("no such recording", { status: 404 });
+        const a = await fetch(`${base}/Recordings/${rec.sid}.mp3`, { headers: auth });
+        return new Response(a.body, { headers: { "content-type": "audio/mpeg" } });
+      }
+      return Response.json({ status: call.status, duration: call.duration, price: call.price,
+        recordings: recs.recordings?.map((x) => ({ sid: x.sid, duration: x.duration })) });
+    }
     return new Response("Not found", { status: 404 });
   },
 } satisfies ExportedHandler<Env>;
@@ -81,7 +127,16 @@ function relay(req: Request, env: Env, ctx: ExecutionContext): Response {
   let session: CallSession | null = null;
   let chain: Promise<void> = Promise.resolve();
   const llm = openAiCompatibleStream({ baseUrl: env.LLM_BASE_URL, apiKey: env.LLM_API_KEY, model: env.LLM_MODEL, reasoningEffort: env.LLM_REASONING_EFFORT || undefined });
+  const dialog = env.LOG_DIALOGUE === "1";
+  let out = "";
   const send = (m: unknown) => {
+    if (dialog) {
+      const t = m as { type?: string; token?: string; last?: boolean; lang?: string; ttsLanguage?: string };
+      if (t.type === "text") {
+        out += t.token ?? "";
+        if (t.last) { console.log(`<< ${out}`); out = ""; }
+      } else if (t.type) console.log(`<< [${t.type}] ${JSON.stringify(m).slice(0, 160)}`);
+    }
     try {
       server.send(JSON.stringify(m));
     } catch {
@@ -96,6 +151,8 @@ function relay(req: Request, env: Env, ctx: ExecutionContext): Response {
     } catch {
       return;
     }
+    if (dialog && msg.type === "prompt" && msg.last !== false) console.log(`>> ${msg.voicePrompt}`);
+    if (dialog && msg.type === "dtmf") console.log(`>> [key ${msg.digit}]`);
     if (msg.type === "setup" && !session) {
       const c = caseById(String(msg.customParameters?.caseId ?? "")) ?? todaysCase(env);
       session = new CallSession({

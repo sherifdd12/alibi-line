@@ -9,6 +9,7 @@ LLM_MODEL = "openai/gpt-oss-120b"
 LLM_REASONING_EFFORT = "low"
 TTS_PROVIDER = "Google"
 PUBLIC_PHONE = "+1 979 612 2923"
+LOG_DIALOGUE = "1"
 
 # Secrets (set with `npx wrangler secret put NAME`, or in .dev.vars locally):
 #   LLM_API_KEY, TWILIO_AUTH_TOKEN, CALLER_SALT
