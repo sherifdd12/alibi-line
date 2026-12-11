@@ -19,8 +19,12 @@ export interface Env {
   LOG_DIALOGUE?: string;
   /** Account SID, for the test-call route only. */
   TWILIO_ACCOUNT_SID?: string;
-  /** Bearer key for POST /admin/robot-call; unset = route disabled. */
+  /** Bearer key for the /admin routes; unset = routes disabled. */
   TEST_CALL_KEY?: string;
+  /** Play in the browser (Twilio Voice SDK): API key, its secret, and the TwiML App whose voice URL is /voice. */
+  TWILIO_API_KEY?: string;
+  TWILIO_API_SECRET?: string;
+  TWIML_APP_SID?: string;
   CASE_OVERRIDE?: string;
   ALIBI?: KVNamespace;
 }
@@ -69,36 +73,51 @@ export default {
 
     if (url.pathname === "/" || url.pathname === "/index.html") {
       const c = todaysCase(env);
-      return new Response(pageHtml({ phone: env.PUBLIC_PHONE ?? "", caseTitle: c.title, cases: CASES.length }), {
+      return new Response(pageHtml({ phone: env.PUBLIC_PHONE ?? "", browser: browserCalls(env), caseTitle: c.title, cases: CASES.length }), {
         headers: { "content-type": "text/html; charset=utf-8" },
       });
     }
 
     if (url.pathname === "/health") return new Response("ok");
 
-    // Test call without a phone: Twilio dials our own number and a scripted "detective"
-    // plays the other side (TwiML below), recorded. Needs TEST_CALL_KEY; off when unset.
-    if (url.pathname === "/admin/robot-call" && req.method === "POST") {
-      if (!env.TEST_CALL_KEY || req.headers.get("authorization") !== `Bearer ${env.TEST_CALL_KEY}`)
-        return new Response("forbidden", { status: 403 });
-      if (!env.TWILIO_ACCOUNT_SID || !env.TWILIO_AUTH_TOKEN || !env.PUBLIC_PHONE)
-        return new Response("not configured", { status: 500 });
-      const num = env.PUBLIC_PHONE.replace(/[^+\d]/g, "");
-      const twiml = (await req.text()) || "<Response><Pause length=\"30\"/></Response>";
-      const body = new URLSearchParams({ To: num, From: num, Twiml: twiml, Record: "true" });
-      const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${env.TWILIO_ACCOUNT_SID}/Calls.json`, {
-        method: "POST",
-        headers: { authorization: "Basic " + btoa(`${env.TWILIO_ACCOUNT_SID}:${env.TWILIO_AUTH_TOKEN}`) },
-        body,
-      });
+    // Access token for playing in the browser. Identity is per browser ("web" + 6 digits),
+    // so streaks and the leaderboard work the same as for phone callers.
+    if (url.pathname === "/token" && req.method === "GET") {
+      if (!browserCalls(env)) return new Response("browser play is off", { status: 404 });
+      const id = url.searchParams.get("id") ?? "";
+      if (!/^web\d{6}$/.test(id)) return new Response("bad id", { status: 400 });
+      return Response.json({ token: await voiceToken(env, id) }, { headers: { "cache-control": "no-store" } });
+    }
+
+    // One-time setup for browser play (run by tools/setup-browser-calls.mjs): creates the TwiML App
+    // pointing at /voice and an API key. Returns them once so the script can store them as secrets.
+    if (url.pathname === "/admin/browser-setup" && req.method === "POST") {
+      if (!adminOk(req, env)) return new Response("forbidden", { status: 403 });
+      const apps = (await (await twilio(env, "/Applications.json?FriendlyName=alibi-line-web")).json()) as { applications?: { sid: string }[] };
+      let appSid = apps.applications?.[0]?.sid;
+      if (!appSid) {
+        const a = (await (await twilio(env, "/Applications.json", new URLSearchParams({ FriendlyName: "alibi-line-web", VoiceUrl: `${url.origin}/voice`, VoiceMethod: "POST" }))).json()) as Record<string, string>;
+        if (!a.sid) return Response.json({ error: "app: " + a.message }, { status: 502 });
+        appSid = a.sid;
+      }
+      const k = (await (await twilio(env, "/Keys.json", new URLSearchParams({ FriendlyName: "alibi-line-web" }))).json()) as Record<string, string>;
+      if (!k.sid) return Response.json({ error: "key: " + k.message }, { status: 502 });
+      return Response.json({ appSid, keySid: k.sid, secret: k.secret });
+    }
+
+    // Start recording a live call (test runs only).
+    if (url.pathname === "/admin/record" && req.method === "POST") {
+      if (!adminOk(req, env)) return new Response("forbidden", { status: 403 });
+      const sid = url.searchParams.get("sid") ?? "";
+      if (!/^CA[0-9a-f]{32}$/.test(sid)) return new Response("bad sid", { status: 400 });
+      const r = await twilio(env, `/Calls/${sid}/Recordings.json`, new URLSearchParams({ RecordingChannels: "dual" }));
       const j = (await r.json()) as Record<string, unknown>;
-      return Response.json({ status: r.status, sid: j.sid, callStatus: j.status, message: j.message });
+      return Response.json({ status: r.status, sid: j.sid, message: j.message });
     }
 
     // Status of a test call and its recordings (same key).
     if (url.pathname === "/admin/call" && req.method === "GET") {
-      if (!env.TEST_CALL_KEY || req.headers.get("authorization") !== `Bearer ${env.TEST_CALL_KEY}`)
-        return new Response("forbidden", { status: 403 });
+      if (!adminOk(req, env)) return new Response("forbidden", { status: 403 });
       const sid = url.searchParams.get("sid") ?? "";
       if (!/^CA[0-9a-f]{32}$/.test(sid)) return new Response("bad sid", { status: 400 });
       const auth = { authorization: "Basic " + btoa(`${env.TWILIO_ACCOUNT_SID}:${env.TWILIO_AUTH_TOKEN}`) };
@@ -112,12 +131,46 @@ export default {
         const a = await fetch(`${base}/Recordings/${rec.sid}.mp3`, { headers: auth });
         return new Response(a.body, { headers: { "content-type": "audio/mpeg" } });
       }
+      const al = (await (await fetch("https://monitor.twilio.com/v1/Alerts?PageSize=20", { headers: auth })).json()) as { alerts?: { resource_sid: string; error_code: string; alert_text: string; date_created: string }[] };
       return Response.json({ status: call.status, duration: call.duration, price: call.price,
-        recordings: recs.recordings?.map((x) => ({ sid: x.sid, duration: x.duration })) });
+        recordings: recs.recordings?.map((x) => ({ sid: x.sid, duration: x.duration })),
+        alerts: al.alerts?.slice(0, 8).map((a) => ({ for: a.resource_sid, code: a.error_code, at: a.date_created, text: decodeURIComponent((a.alert_text || "").replace(/\+/g, " ")).slice(0, 300) })) });
     }
     return new Response("Not found", { status: 404 });
   },
 } satisfies ExportedHandler<Env>;
+
+function adminOk(req: Request, env: Env): boolean {
+  return !!env.TEST_CALL_KEY && req.headers.get("authorization") === `Bearer ${env.TEST_CALL_KEY}`;
+}
+
+function browserCalls(env: Env): boolean {
+  return !!(env.TWILIO_ACCOUNT_SID && env.TWILIO_API_KEY && env.TWILIO_API_SECRET && env.TWIML_APP_SID);
+}
+
+const b64url = (b: Uint8Array | string) =>
+  btoa(typeof b === "string" ? b : String.fromCharCode(...b)).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
+
+/** Twilio Access Token (JWT, HS256) with an outgoing Voice grant for the TwiML App. */
+async function voiceToken(env: Env, identity: string): Promise<string> {
+  const now = Math.floor(Date.now() / 1000);
+  const head = b64url(JSON.stringify({ alg: "HS256", typ: "JWT", cty: "twilio-fpa;v=1" }));
+  const body = b64url(JSON.stringify({
+    jti: `${env.TWILIO_API_KEY}-${now}`, iss: env.TWILIO_API_KEY, sub: env.TWILIO_ACCOUNT_SID, iat: now, nbf: now, exp: now + 900,
+    grants: { identity, voice: { incoming: { allow: false }, outgoing: { application_sid: env.TWIML_APP_SID } } },
+  }));
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.TWILIO_API_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${head}.${body}`)));
+  return `${head}.${body}.${b64url(sig)}`;
+}
+
+function twilio(env: Env, path: string, body?: URLSearchParams, method?: string): Promise<Response> {
+  return fetch(`https://api.twilio.com/2010-04-01/Accounts/${env.TWILIO_ACCOUNT_SID}${path}`, {
+    method: method ?? (body ? "POST" : "GET"),
+    headers: { authorization: "Basic " + btoa(`${env.TWILIO_ACCOUNT_SID}:${env.TWILIO_AUTH_TOKEN}`) },
+    body,
+  });
+}
 
 function relay(req: Request, env: Env, ctx: ExecutionContext): Response {
   const pair = new WebSocketPair();
