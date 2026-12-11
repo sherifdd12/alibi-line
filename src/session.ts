@@ -3,7 +3,7 @@
 import type { Case, Suspect } from "./cases";
 import { type ChatMessage, type ChatStream, MarkerFilter } from "./llm";
 import { SERGEANT, greeting, sergeantPrompt, suspectPrompt } from "./prompts";
-import { matchClues, rankTitle, routeDigit, routeSpeech, score, type Intent } from "./router";
+import { explicitConnect, matchClues, rankTitle, routeDigit, routeSpeech, score, type Intent } from "./router";
 import { type Store, dayNumber, hashCaller, maskName, mergeBoard } from "./store";
 
 export type Outgoing =
@@ -129,6 +129,8 @@ export class CallSession {
         if (this.line === null) return this.say("You're talking to me, detective. Say a name or press a number to grill a suspect.", false);
         return this.toDesk("Back at the desk. Who's next, detective? Or are you ready to name a culprit?");
       case "connect":
+        // After the case is closed, naming a suspect while chatting is not a request to call them.
+        if ((this.solved || this.strikes >= 2) && this.line === null && !explicitConnect(utterance)) return this.chat(utterance);
         return this.connect(intent.suspect);
       case "accuse":
         return this.accuse(intent.suspect, intent.reason);
@@ -252,7 +254,7 @@ export class CallSession {
   }
 
   private systemFor(id: string | null): string {
-    if (id === null) return sergeantPrompt(this.c);
+    if (id === null) return sergeantPrompt(this.c, this.solved || this.strikes >= 2);
     const s = this.c.suspects.find((x) => x.id === id)!;
     return suspectPrompt(this.c, s, this.cracked.has(id));
   }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CASES, caseById, caseForDate } from "../src/cases";
 import { MarkerFilter, type ChatMessage } from "../src/llm";
-import { matchClues, routeDigit, routeSpeech, score } from "../src/router";
+import { explicitConnect, matchClues, routeDigit, routeSpeech, score } from "../src/router";
 import { CallSession, type Outgoing } from "../src/session";
 import { MemoryStore, dayNumber, mergeBoard } from "../src/store";
 import { conversationRelayTwiml, twilioSignature, validTwilioRequest } from "../src/twilio";
@@ -45,6 +45,10 @@ describe("router", () => {
   });
   it("hears a misrecognised 'I accused X' addressed to the sergeant as an accusation", () => {
     expect(routeSpeech(violin, "Sergeant, I accused Ruth.", null)).toMatchObject({ kind: "accuse", suspect: { id: "ruth" } });
+  });
+  it("tells a request to be put through from a mere mention", () => {
+    expect(explicitConnect("Let me talk to Owen")).toBe(true);
+    expect(explicitConnect("Owen heard the safe beeps at one oh five")).toBe(false);
   });
   it("recognises an accusation at the desk", () => {
     const i = routeSpeech(violin, "It was Felix, the lobby phones were dead so he lied", null);

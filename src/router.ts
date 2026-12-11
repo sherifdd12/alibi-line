@@ -98,6 +98,12 @@ export function routeSpeech(c: Case, utterance: string, current: string | null):
   return { kind: "talk" };
 }
 
+/** True when the caller plainly asks to be put through ("talk to Leo"), not just mentions someone. */
+export function explicitConnect(utterance: string): boolean {
+  const t = normalize(utterance);
+  return CONNECT_WORDS.some((w) => t.includes(` ${w} `) || t.startsWith(` ${w}`));
+}
+
 /** Which clues a free-text reason covers. */
 export function matchClues(c: Case, reason: string): Clue[] {
   const t = normalize(reason);

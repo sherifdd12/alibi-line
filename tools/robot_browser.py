@@ -2,7 +2,7 @@
 browser", and a scripted detective speaks through a fake microphone (a WAV built with edge-tts)
 and presses the keypad on cue. The call is recorded by Twilio and the mp3 is saved.
 
-  python tools/robot_browser.py [out.mp3]        (needs: playwright, edge-tts, ffmpeg)
+  python tools/robot_browser.py [case id] [out.mp3]        (needs: playwright, edge-tts, ffmpeg)
 
 Reads TEST_CALL_KEY from .secrets.env. Cost: a few US cents per run.
 """
@@ -10,20 +10,47 @@ import asyncio, json, os, re, subprocess, sys, tempfile, time, urllib.request
 
 BASE = os.environ.get("ALIBI_URL", "https://alibi-line.sherifdd.workers.dev")
 KEY = re.search(r"^TEST_CALL_KEY=(.+)$", open(".secrets.env").read(), re.M).group(1).strip()
-OUT = sys.argv[1] if len(sys.argv) > 1 else "robot-call.mp3"
 VOICE = "en-US-GuyNeural"
 
-# (seconds after the call connects, action). "say" lines go into the fake microphone track.
-SCRIPT = [
-    (42, "key", "3"),
-    (50, "say", "Marco, who came in through the volunteer gate around noon?"),
-    (70, "key", "2"),
-    (78, "say", "June, what time did you get to the fair today?"),
-    (96, "say", "The gate scanner logged your badge at twelve ten. You were here early."),
-    (116, "key", "0"),
-    (122, "say", "Sergeant, I accuse June Pell. The scanner logged her badge at twelve ten, so her flight story is a lie."),
-    (160, "end", ""),
-]
+# One scripted playthrough per case: ask the witness who holds a clue, confront the culprit
+# with it, go back to the desk and accuse. (seconds after connect, action, text/digit)
+def plan(witness, question, culprit, alibi_q, confront, accuse):
+    return [(42, "key", witness), (50, "say", question), (70, "key", culprit), (78, "say", alibi_q),
+            (96, "say", confront), (116, "key", "0"), (122, "say", accuse), (160, "end", "")]
+
+SCRIPTS = {
+    "pie": plan("3", "Marco, who came in through the volunteer gate around noon?",
+                "2", "June, what time did you get to the fair today?",
+                "The gate scanner logged your badge at twelve ten. You were here early.",
+                "Sergeant, I accuse June Pell. The scanner logged her badge at twelve ten, so her flight story is a lie."),
+    "violin": plan("2", "Leo, did you see anything out back around nine twenty? Be straight with me.",
+                   "3", "Felix, where were you between nine ten and nine thirty?",
+                   "Someone in a grey staff coat put a long black case in the trunk of your silver sedan.",
+                   "Sergeant, it was Felix Arden. A grey staff coat carried the violin case to his silver sedan."),
+    "radio": plan("2", "Owen, what did you hear downstairs around one oh five?",
+                  "3", "Carl, do you know the combination to that safe?",
+                  "Owen heard the safe beep open at one oh five, and you were alone in the control room.",
+                  "Sergeant, I accuse Carl Dunn. Owen heard the safe beeps at one oh five when only Carl was in the control room."),
+    "museum": plan("2", "Danny, what does the alarm log say about the Egypt gallery?",
+                   "1", "Professor, where were you at ten forty?",
+                   "The alarm log shows your own code switched off the gallery alarm at ten forty.",
+                   "Sergeant, it was Professor Iris Wendt. The alarm log shows her own code switched the alarm off at ten forty."),
+    "bakery": plan("1", "Rosa, what did you see behind the shop when you got in at seven?",
+                   "3", "Tobias, where were you last night?",
+                   "Your van was behind the shop at seven without any snow on it. You were not snowed in.",
+                   "Sergeant, I accuse Tobias Kent. His van was clear of snow behind the shop, so he came after the snow stopped."),
+    "kennel": plan("1", "Pearl, what did you see from your trailer window this morning?",
+                   "2", "Doctor, where were you at six forty this morning?",
+                   "Your green Kline Veterinary station wagon left the lot at six forty with a blanket on the back seat.",
+                   "Sergeant, it was Doctor Amos Kline. His station wagon left the lot at six forty with Duchess under a blanket."),
+    "wedding": plan("2", "Antoine, did you see the DJ booth during the first dance?",
+                    "1", "Victor, did you leave your booth during the first dance?",
+                    "Your booth was empty at eight ten. The first dance was a twelve minute pre-mixed track.",
+                    "Sergeant, I accuse Victor Lane. His booth was empty during the first dance, a twelve minute pre-mixed track."),
+}
+CASE = sys.argv[1] if len(sys.argv) > 1 else "pie"
+SCRIPT = SCRIPTS[CASE]
+OUT = sys.argv[2] if len(sys.argv) > 2 else f"robot-{CASE}.mp3"
 
 
 def build_wav(tmp: str) -> str:
@@ -65,6 +92,7 @@ async def main():
         page = await ctx.new_page()
         page.on("console", lambda m: print("  [page]", m.text) if m.type in ("error", "warning") else None)
         await page.goto(BASE + "/")
+        await page.evaluate("([c, k]) => { window.alibiTest = { testCase: c, testKey: k }; }", [CASE, KEY])
         await page.click("#go")
         await page.wait_for_function("window.alibiCall && window.alibiCall.status() === 'open'", timeout=30000)
         t0 = time.monotonic()

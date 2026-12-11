@@ -85,7 +85,7 @@ ${o.browser ? `<script src="https://cdn.jsdelivr.net/npm/@twilio/voice-sdk@2.19.
     try {
       const { token } = await (await fetch('/token?id=' + id)).json();
       const device = new Twilio.Device(token, { closeProtection: true });
-      call = await device.connect({ params: { source: 'web' } });
+      call = await device.connect({ params: Object.assign({ source: 'web' }, window.alibiTest || {}) });
       window.alibiCall = call;
       call.on('accept', () => { box.classList.add('live'); st.textContent = 'Connected. Speak, or use the keys: 1–3 suspects, 0 the desk.'; });
       call.on('disconnect', () => { st.textContent = 'Call ended.'; end(); device.destroy(); });

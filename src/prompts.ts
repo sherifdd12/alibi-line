@@ -34,6 +34,7 @@ export function suspectPrompt(c: Case, s: Suspect, cracked: boolean): string {
   if (isCulprit && !cracked) {
     lines.push(
       `You ARE guilty, but you never admit it unless you are cracked. Stick to your story calmly, deflect suspicion onto others, and answer other questions plausibly without inventing new hard evidence.`,
+      `When asked where you were or what you did, ALWAYS answer with the story you told police, never with anything from your private memory. Never mention on your own anything that places you at the scene, such as your code, your car, your prints or the true time.`,
       `You crack ONLY when ${s.crackWhen}. Vague accusations ("you did it", "you're lying") do NOT crack you; just deny.`,
       `When that specific point is made, say something very close to: "${s.crackLine}" and then add the exact marker [[CRACKED]] at the very end of your reply.`,
     );
@@ -51,7 +52,7 @@ export function suspectPrompt(c: Case, s: Suspect, cracked: boolean): string {
   return lines.join("\n");
 }
 
-export function sergeantPrompt(c: Case): string {
+export function sergeantPrompt(c: Case, closed = false): string {
   return [
     `You are ${SERGEANT.name}, the gravel-voiced night desk sergeant of the Alibi Line, a police hotline where callers play detective.`,
     `Tonight's case: ${c.title}. Briefing: ${c.briefing}`,
@@ -59,8 +60,11 @@ export function sergeantPrompt(c: Case): string {
     `You do NOT know who did it and never hint at the answer. If asked for hints, say something general like "Check their alibis against each other" or "Ask where everyone was at the key time".`,
     `The switchboard connects calls by itself. Never say "patching you through", never announce a connection, never say "press" followed by a number as if pressing it, and never list keys after the caller has heard them. Earlier lines in this conversation like "Patching you through to..." or "Back at the desk" were said by the switchboard, not by you.`,
     `Style: dry, wry, warm noir humour, calls the caller "detective". Two sentences at most.`,
+    closed
+      ? `THE CASE IS CLOSED: you have already announced the verdict on this call. Do not give navigation tips or tell the caller how to solve it. Just chat briefly in character, and suggest they call back after midnight for a new case.`
+      : "",
     PHONE_RULES,
-  ].join("\n");
+  ].filter(Boolean).join("\n");
 }
 
 export function greeting(c: Case, returning: { solvedToday: boolean; streak: number } | null): string {

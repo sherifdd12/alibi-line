@@ -36,6 +36,8 @@ export interface RelayOptions {
   language?: string;
   hints?: string;
   caseId?: string;
+  /** Robot test call: results stay out of the real leaderboard. */
+  test?: boolean;
 }
 
 export function conversationRelayTwiml(o: RelayOptions): string {
@@ -52,6 +54,6 @@ export function conversationRelayTwiml(o: RelayOptions): string {
     ...(o.hints ? { hints: o.hints } : {}),
   };
   const a = Object.entries(attrs).map(([k, v]) => `${k}="${escapeXml(v)}"`).join(" ");
-  const param = o.caseId ? `<Parameter name="caseId" value="${escapeXml(o.caseId)}"/>` : "";
+  const param = (o.caseId ? `<Parameter name="caseId" value="${escapeXml(o.caseId)}"/>` : "") + (o.test ? `<Parameter name="test" value="1"/>` : "");
   return `<?xml version="1.0" encoding="UTF-8"?><Response><Connect><ConversationRelay ${a}>${param}</ConversationRelay></Connect></Response>`;
 }

@@ -52,7 +52,9 @@ export default {
         const ok = await validTwilioRequest(env.TWILIO_AUTH_TOKEN, req.url, params, req.headers.get("x-twilio-signature"));
         if (!ok) return new Response("bad signature", { status: 403 });
       }
-      const c = todaysCase(env);
+      // Test runs (robot detective) may pick a case; needs the admin key.
+      const testCase = env.TEST_CALL_KEY && params.testKey === env.TEST_CALL_KEY ? caseById(params.testCase ?? "") : undefined;
+      const c = testCase ?? todaysCase(env);
       const wsUrl = `wss://${url.host}/relay`;
       const twiml = conversationRelayTwiml({
         wsUrl,
@@ -61,6 +63,7 @@ export default {
         ttsProvider: env.TTS_PROVIDER || "Google",
         hints: c.suspects.flatMap((s) => [s.name, ...s.aliases]).join(","),
         caseId: c.id,
+        test: !!testCase,
       });
       return new Response(twiml, { headers: { "content-type": "text/xml" } });
     }
@@ -211,7 +214,8 @@ function relay(req: Request, env: Env, ctx: ExecutionContext): Response {
       session = new CallSession({
         send,
         llm,
-        store: storeFor(env),
+        // Robot test calls play for a throwaway in-memory board, never the public one.
+        store: msg.customParameters?.test === "1" ? new MemoryStore() : storeFor(env),
         case: c,
         salt: env.CALLER_SALT ?? "alibi-line",
         ttsProvider: env.TTS_PROVIDER || "Google",
