@@ -38,7 +38,7 @@ function todaysCase(env: Env) {
 
 const relaySecretFor = (env: Env): string => env.TWILIO_AUTH_TOKEN || env.CALLER_SALT || "alibi-line";
 
-const TOKEN_RATE_LIMIT = 5;
+const TOKEN_RATE_LIMIT = 20;
 const TOKEN_RATE_WINDOW_SEC = 600;
 
 export default {
