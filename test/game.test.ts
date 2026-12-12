@@ -56,6 +56,23 @@ describe("router", () => {
   it("recognises an accusation at the desk", () => {
     const i = routeSpeech(violin, "It was Felix, the lobby phones were dead so he lied", null);
     expect(i).toMatchObject({ kind: "accuse", suspect: { id: "felix" } });
+    expect(routeSpeech(violin, "I accuse Felix", null)).toMatchObject({ kind: "accuse", suspect: { id: "felix" } });
+    expect(routeSpeech(violin, "Felix did it because the phones were dead", null)).toMatchObject({ kind: "accuse", suspect: { id: "felix" } });
+  });
+  it("does not treat questions at the desk as accusations", () => {
+    for (const q of [
+      "is Felix lying?",
+      "Sergeant, is Felix lying",
+      "who stole the violin?",
+      "who stole the violin from Ruth",
+      "what did Leo take",
+      "did Felix take it",
+      "was Ruth lying?",
+      "Felix stole it?",
+    ]) {
+      expect(routeSpeech(violin, q, null).kind).toBe("talk");
+    }
+    expect(routeSpeech(violin, "Can I talk to Leo?", null)).toMatchObject({ kind: "connect", suspect: { id: "leo" } });
   });
   it("matches clues", () => {
     expect(matchClues(violin, "the phones were dead because of the storm").map((c) => c.id)).toEqual(["phones"]);

@@ -26,6 +26,16 @@ const ACCUSE_PATTERNS = [
   /\bstole\b/, /\bswapped\b/, /\bis lying\b/, /\bwas lying\b/,
 ];
 
+const QUESTION_LEAD =
+  /^(?:(?:hey|wait|so|well|sergeant|sarge|malone|tell me|do you know)\s+)*(who|what|did|is|was|are|were|could|would|do|does|why|where|when|how)\b/i;
+
+export function isQuestion(utterance: string): boolean {
+  const raw = utterance.trim();
+  if (raw.endsWith("?")) return true;
+  const cleaned = raw.toLowerCase().replace(/^[^a-z0-9']+/, "").replace(/[,.:;!]+/g, " ").replace(/\s+/g, " ").trim();
+  return QUESTION_LEAD.test(cleaned);
+}
+
 export function normalize(s: string): string {
   return ` ${s.toLowerCase().replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g, " ").trim()} `;
 }
@@ -71,19 +81,23 @@ export function routeSpeech(c: Case, utterance: string, current: string | null):
     return { kind: "goodbye" };
   }
 
-  // Accusations only count when made to the sergeant. Suspects can be confronted freely.
-  if (current === null && named.length > 0 && ACCUSE_PATTERNS.some((p) => p.test(t))) {
+  const question = isQuestion(utterance);
+
+  // Accusations only count when made to the sergeant, and never for questions ("is Felix lying?").
+  if (current === null && !question && named.length > 0 && ACCUSE_PATTERNS.some((p) => p.test(t))) {
     return { kind: "accuse", suspect: named[0]!, reason: utterance };
   }
 
   // On a suspect line only short commands go back to the desk, so "the desk clerk said..." stays in the interview.
   const short = t.trim().split(" ").length <= 8;
-  if ((current === null || short) && DESK_WORDS.some((w) => hasWord(t, w))) return { kind: "desk" };
+  if (((current === null && !question) || (current !== null && short)) && DESK_WORDS.some((w) => hasWord(t, w))) {
+    return { kind: "desk" };
+  }
 
   if (current === null) {
     if (/\b(repeat|say that again|again|what was the case|remind me)\b/.test(t)) return { kind: "repeat" };
     if (/\b(help|how does this work|what do i do|instructions)\b/.test(t)) return { kind: "help" };
-    if (named.length > 0) return { kind: "connect", suspect: named[0]! };
+    if (named.length > 0 && (!question || explicitConnect(utterance))) return { kind: "connect", suspect: named[0]! };
     return { kind: "talk" };
   }
 
