@@ -4,7 +4,7 @@
 **Tagline:** A murder-mystery hotline. Call in, grill the suspects out loud, catch the lie.
 **Try it:** call `<PHONE>`. Web page and leaderboard: https://alibi-line.sherifdd.workers.dev
 **Code:** https://github.com/sherifdd12/alibi-line (MIT)
-**Video:** `<YOUTUBE URL>`
+**Video:** https://youtu.be/anOUjZyYU4g
 
 ## Inspiration
 Old radio mysteries and murder-mystery parties, but you're the detective and every suspect actually picks up the phone. A phone call fits the genre: you can't see anyone's face, so you have to listen for the lie.
