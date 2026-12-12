@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CASES, caseById, caseForDate } from "../src/cases";
 import { MarkerFilter, type ChatMessage } from "../src/llm";
+import { SERGEANT } from "../src/prompts";
 import { explicitConnect, matchClues, routeDigit, routeSpeech, score } from "../src/router";
 import { CallSession, type Outgoing } from "../src/session";
 import { MemoryStore, dayNumber, mergeBoard } from "../src/store";
@@ -14,6 +15,8 @@ describe("cases", () => {
       const ids = c.suspects.map((s) => s.id);
       expect(ids).toContain(c.culprit);
       expect(new Set(c.suspects.map((s) => s.digit)).size).toBe(c.suspects.length);
+      const voices = [SERGEANT.voice, ...c.suspects.map((s) => s.voice)];
+      expect(new Set(voices).size).toBe(voices.length);
       const culprit = c.suspects.find((s) => s.id === c.culprit)!;
       expect(culprit.crackWhen && culprit.crackLine).toBeTruthy();
       expect(culprit.secret).toBeUndefined();
