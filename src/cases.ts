@@ -99,6 +99,7 @@ export const CASES: Case[] = [
           "Only stage crew and managers wear the dark grey staff coats; bar staff wear white jackets.",
           "Felix Arden drives a silver sedan; Leo has seen it in the staff lot every night.",
           "He did not see the face of the person with the case, only the grey coat and the long black case.",
+          "He noticed Ruth step offstage for about five minutes during the band's instrumental break around nine fifteen.",
         ],
       },
       {
@@ -134,7 +135,10 @@ export const CASES: Case[] = [
       {
         id: "coat",
         description: "A person in a grey staff coat carried a long black case to a silver sedan, and Felix wears that coat and drives that car.",
-        keywords: [["coat", "grey", "gray", "staff", "sedan", "car", "trunk", "silver"]],
+        keywords: [
+          ["coat", "jacket", "case", "violin", "trunk"],
+          ["grey", "gray", "silver", "sedan", "car", "black"],
+        ],
       },
     ],
     solution:

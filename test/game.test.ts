@@ -78,7 +78,11 @@ describe("router", () => {
   it("matches clues", () => {
     expect(matchClues(violin, "the phones were dead because of the storm").map((c) => c.id)).toEqual(["phones"]);
     expect(matchClues(violin, "Leo saw a grey coat and a silver car").map((c) => c.id)).toEqual(["coat"]);
+    expect(matchClues(violin, "he is on the staff")).toEqual([]);
+    expect(matchClues(violin, "he drives a car")).toEqual([]);
     expect(matchClues(violin, "he just seems shifty")).toEqual([]);
+    const leo = violin.suspects.find((s) => s.id === "leo")!;
+    expect(leo.knows.some((k) => /ruth/i.test(k) && /nine fifteen/i.test(k))).toBe(true);
   });
   it("scores", () => {
     expect(score({ correct: false, cluesMatched: 2, questions: 3, seconds: 60, cracked: true })).toBe(0);
