@@ -70,10 +70,10 @@ export function sergeantPrompt(c: Case, closed = false): string {
 export function greeting(c: Case, returning: { solvedToday: boolean; streak: number } | null): string {
   const hello = returning
     ? returning.solvedToday
-      ? "Back again, detective? You already closed today's case, but the line is open if you want another crack at it for the record."
+      ? "Alibi Line, night desk, Sergeant Malone. Back again, detective? You already closed today's case, but the line is open if you want another crack at it for the record."
       : returning.streak > 1
-        ? `Welcome back, detective. ${returning.streak} cases in a row. Don't break the streak.`
-        : "Welcome back, detective."
+        ? `Alibi Line, night desk, Sergeant Malone. Welcome back, detective. ${returning.streak} cases in a row. Don't break the streak.`
+        : "Alibi Line, night desk, Sergeant Malone. Welcome back, detective."
     : "Alibi Line, night desk, Sergeant Malone speaking. You must be the new detective.";
   return `${hello} ${c.briefing}`;
 }

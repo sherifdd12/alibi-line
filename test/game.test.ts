@@ -270,4 +270,18 @@ describe("call session", () => {
     scheduled[1]!.fn();
     expect(out.at(-1)).toMatchObject({ type: "end", handoffData: expect.stringContaining("timeout") });
   });
+
+  it("does not greet returning callers as the new detective", () => {
+    const fresh = CallSession.firstGreeting(violin, null);
+    expect(fresh).toContain("new detective");
+    const back = CallSession.firstGreeting(violin, { solvedToday: false, streak: 0 });
+    expect(back).toContain("Welcome back, detective");
+    expect(back).not.toContain("new detective");
+    const streak = CallSession.firstGreeting(violin, { solvedToday: false, streak: 4 });
+    expect(streak).toContain("4 cases in a row");
+    expect(streak).not.toContain("new detective");
+    const today = CallSession.firstGreeting(violin, { solvedToday: true, streak: 2 });
+    expect(today).toContain("already closed today's case");
+    expect(today).not.toContain("new detective");
+  });
 });

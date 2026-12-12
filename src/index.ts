@@ -2,7 +2,7 @@ import { CASES, caseById, caseForDate } from "./cases";
 import { openAiCompatibleStream } from "./llm";
 import { SERGEANT } from "./prompts";
 import { CallSession } from "./session";
-import { KvStore, MemoryStore, type Store, dayNumber } from "./store";
+import { KvStore, MemoryStore, type Store, dayNumber, hashCaller } from "./store";
 import { conversationRelayTwiml, relayTicket, validRelayTicket, validTwilioRequest } from "./twilio";
 import { pageHtml } from "./page";
 
@@ -62,11 +62,21 @@ export default {
       // Test runs (robot detective) may pick a case; needs the admin key.
       const testCase = env.TEST_CALL_KEY && params.testKey === env.TEST_CALL_KEY ? caseById(params.testCase ?? "") : undefined;
       const c = testCase ?? todaysCase(env);
+      let returning: { solvedToday: boolean; streak: number } | null = null;
+      if (!testCase && params.From) {
+        const callerId = await hashCaller(params.From, env.CALLER_SALT ?? "alibi-line");
+        const prof = await storeFor(env).getCaller(callerId);
+        if (prof) {
+          const today = dayNumber(new Date());
+          const activeStreak = prof.lastSolvedDay === today || prof.lastSolvedDay === today - 1 ? prof.streak : 0;
+          returning = { solvedToday: prof.lastSolvedDay === today, streak: activeStreak };
+        }
+      }
       const ticket = await relayTicket(relaySecretFor(env), Date.now() + 5 * 60_000);
       const wsUrl = `wss://${url.host}/relay?ticket=${encodeURIComponent(ticket)}`;
       const twiml = conversationRelayTwiml({
         wsUrl,
-        greeting: CallSession.firstGreeting(c),
+        greeting: CallSession.firstGreeting(c, returning),
         voice: SERGEANT.voice,
         ttsProvider: env.TTS_PROVIDER || "Google",
         hints: c.suspects.flatMap((s) => [s.name, ...s.aliases]).join(","),

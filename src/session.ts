@@ -60,9 +60,9 @@ export class CallSession {
     this.maxCallMs = d.maxCallMs ?? DEFAULT_MAX_CALL_MS;
   }
 
-  /** Text Twilio should speak first (TwiML welcomeGreeting), for a caller we know nothing about yet. */
-  static firstGreeting(c: Case): string {
-    return greeting(c, null);
+  /** Text Twilio should speak first (TwiML welcomeGreeting). */
+  static firstGreeting(c: Case, returning: { solvedToday: boolean; streak: number } | null = null): string {
+    return greeting(c, returning);
   }
 
   async handle(raw: string | Record<string, unknown>): Promise<void> {
@@ -95,14 +95,6 @@ export class CallSession {
     this.d.log?.(`call ${m.callSid ?? "?"} case=${this.c.id}`);
     this.armMaxCallTimer();
     this.setVoice(SERGEANT.voice);
-    // The TwiML welcomeGreeting already played the briefing. Greet returning players.
-    const p = await this.d.store.getCaller(this.caller.id);
-    const today = dayNumber(this.now());
-    if (p && p.lastSolvedDay === today) {
-      this.say("Heads up, detective: you already closed this one today. Your best score stands, but you can play it again for fun.");
-    } else if (p && p.streak > 1 && p.lastSolvedDay === today - 1) {
-      this.say(`Good to hear you, detective. ${p.streak} days in a row. Keep that streak alive.`);
-    }
   }
 
   private async onDigit(digit: string) {
