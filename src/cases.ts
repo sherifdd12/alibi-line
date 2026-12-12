@@ -14,6 +14,8 @@ export interface Suspect {
   role: string;
   /** How they talk: accent-free style notes for the model. */
   style: string;
+  /** Instant spoken greeting when the switchboard patches the caller through (no LLM wait). */
+  pickup: string;
   /** What they tell police when first asked where they were. */
   alibi: string;
   /** What actually happened, from their side. Never stated outright unless cracked. */
@@ -66,6 +68,7 @@ export const CASES: Case[] = [
         voice: "en-US-Chirp3-HD-Aoede",
         role: "Jazz singer, headlining the lounge this week",
         style: "Warm, smoky, theatrical, calls the caller 'sugar' or 'darling', a little vain.",
+        pickup: "Ruth Calloway speaking, darling. What can I do for you?",
         alibi: "I was on stage from nine to nine forty-five. Two hundred people saw me.",
         truth:
           "She sang from nine to nine forty-five, except a five minute break around nine fifteen while the band played an instrumental. " +
@@ -86,6 +89,7 @@ export const CASES: Case[] = [
         voice: "en-US-Chirp3-HD-Charon",
         role: "Night bartender",
         style: "Laid-back, wisecracking, nervous laugh when pressed, says 'look' a lot.",
+        pickup: "Leo at the bar. Look, if this is about the violin, fire away.",
         alibi: "I never left the bar. Not once all night.",
         truth:
           "He left the bar from about nine ten to nine twenty-five to meet a man in the back alley about a gambling debt he owes. " +
@@ -105,6 +109,7 @@ export const CASES: Case[] = [
         voice: "en-US-Chirp3-HD-Fenrir",
         role: "Stage manager of the lounge",
         style: "Polite, precise, slightly too helpful, over-explains, uses formal words.",
+        pickup: "Felix Arden speaking, stage manager. How may I assist you, detective?",
         alibi:
           "From nine ten to nine thirty I was in the lobby on the house phone with the insurance company about the storm damage.",
         truth:
@@ -153,6 +158,7 @@ export const CASES: Case[] = [
         voice: "en-US-Chirp3-HD-Orus",
         role: "Rival baker, won second place three years running",
         style: "Gruff, proud, defensive, folksy sayings, hates losing.",
+        pickup: "Hank Bodie here. If this is about Lou's pie, make it quick.",
         alibi: "I was at my own table all morning, babysitting my cherry pie. Didn't go near Lou's stuff.",
         truth:
           "He stayed at his table all morning, but he is ashamed because his pie crust this year is store-bought, not homemade. " +
@@ -172,6 +178,7 @@ export const CASES: Case[] = [
         voice: "en-US-Chirp3-HD-Leda",
         role: "Contest judge",
         style: "Brisk, sweet on the surface, a little condescending, calls the caller 'hon'.",
+        pickup: "June Pell speaking, hon. How can I help you?",
         alibi: "My flight landed at one fifteen and I drove straight here. I walked into the fair at one forty-five, just in time to judge.",
         truth:
           "She arrived at the fair at about twelve ten, badged in at the volunteer gate, and swapped the sugar in Grandma Lou's blue bee jar for salt while the baking tent was quiet. " +
@@ -193,6 +200,7 @@ export const CASES: Case[] = [
         voice: "en-US-Chirp3-HD-Puck",
         role: "Sixteen-year-old volunteer who runs the badge scanner at the volunteer gate",
         style: "Talks fast, nervous, honest, says 'like' and 'honestly' a lot, eager to help.",
+        pickup: "Hey, this is Marco Reyes at the volunteer gate. What's up?",
         alibi: "I was at the volunteer gate scanning badges all day. You can check the scanner.",
         truth:
           "He scanned badges at the volunteer gate all day. At around eleven he snuck a slice of a pie from the cooling rack, which he's terrified to admit. " +
@@ -248,6 +256,7 @@ export const CASES: Case[] = [
         voice: "en-US-Chirp3-HD-Aoede",
         role: "Overnight radio DJ",
         style: "Velvet radio voice, cool, dry humour, talks like she's on air.",
+        pickup: "Nina Frost on the line, detective. You're live, sort of.",
         alibi: "I was live on the air from midnight to four. Listen back to the tape.",
         truth:
           "The one o'clock segment was pre-recorded. She slipped out from twelve fifty-five to one twenty to get tacos from the truck across the street, which breaks station rules. " +
@@ -267,6 +276,7 @@ export const CASES: Case[] = [
         voice: "en-US-Chirp3-HD-Charon",
         role: "Night janitor, twenty years at the station",
         style: "Slow, kind, old-timer, long pauses, notices little things, a bit hard of hearing.",
+        pickup: "Hello? Owen Pike here. Speak up a touch, detective.",
         alibi: "I was cleaning the second floor all night.",
         truth:
           "He was cleaning upstairs. At about one oh five he came down for a fresh mop bucket and through the control room window heard the safe's beep, beep, beep, long beep opening tone. " +
@@ -286,6 +296,7 @@ export const CASES: Case[] = [
         voice: "en-US-Chirp3-HD-Puck",
         role: "Late show producer",
         style: "Fast-talking, charming, salesman energy, deflects with jokes.",
+        pickup: "Carl Dunn, producer. Talk to me, detective, what do you need?",
         alibi:
           "I couldn't open that safe if I tried. Only the station manager knows the combination. I was in the control room running the board.",
         truth:
@@ -333,6 +344,7 @@ export const CASES: Case[] = [
         voice: "en-US-Chirp3-HD-Leda",
         role: "Curator of the Egypt gallery",
         style: "Precise, academic, a little impatient, corrects people's facts, says 'frankly'.",
+        pickup: "Professor Iris Wendt speaking. Frankly, I'm rather busy, detective.",
         alibi: "I was giving my speech in the main hall from ten thirty until eleven. Everyone heard me.",
         truth:
           "Her speech ended early, at ten thirty-five, because the microphone failed. At ten forty she used her own alarm code to switch off the gallery motion alarm, swapped the real mask for a replica she had made, and hid the real one in a crate marked 'repair' in her office. " +
@@ -354,6 +366,7 @@ export const CASES: Case[] = [
         voice: "en-US-Chirp3-HD-Orus",
         role: "Night security guard",
         style: "Young, earnest, a bit slow, says 'sir' or 'ma'am', proud of his job.",
+        pickup: "Danny Cole here, night security. Yes, detective, how can I help?",
         alibi: "I was at the front desk watching the cameras the whole night.",
         truth:
           "He left the front desk from ten fifty to eleven ten to watch the end of a football game on his phone in the staff kitchen, which is against the rules. " +
@@ -373,6 +386,7 @@ export const CASES: Case[] = [
         voice: "en-US-Chirp3-HD-Aoede",
         role: "Wealthy art collector and museum donor",
         style: "Grand, amused, aristocratic, a bit flirtatious, calls the caller 'my dear'.",
+        pickup: "Margot Lyle speaking, my dear. Do tell me what this is about.",
         alibi: "I was at the party listening to that dreary speech, darling, like everybody else.",
         truth:
           "She was at the party. She is hiding that ten years ago she was fined for buying an artefact with fake papers, which embarrasses her deeply. " +
@@ -418,6 +432,7 @@ export const CASES: Case[] = [
         voice: "en-US-Chirp3-HD-Leda",
         role: "The owner's daughter, runs the front counter",
         style: "Bright, sarcastic, protective of her family's shop, talks quickly.",
+        pickup: "Rosa Pemberton here. Tell me you found who cleaned out our till.",
         alibi: "I was at home asleep. I didn't come in till seven.",
         truth:
           "She was asleep at home. She hides that she has been taking twenty dollars from the till now and then to pay for driving lessons, and always meant to pay it back. " +
@@ -437,6 +452,7 @@ export const CASES: Case[] = [
         voice: "en-US-Chirp3-HD-Charon",
         role: "Head baker, starts work at five a.m.",
         style: "Big, gentle, grumpy before coffee, talks about bread a lot.",
+        pickup: "Gus Hale. Look, I've got dough rising, so make it fast.",
         alibi: "I got in at five, same as every day. Started the ovens. Didn't touch the till.",
         truth:
           "He arrived at five as usual and started baking. He hides that he overslept and actually arrived at five forty, then lied on his time sheet. " +
@@ -456,6 +472,7 @@ export const CASES: Case[] = [
         voice: "en-US-Chirp3-HD-Fenrir",
         role: "Delivery driver",
         style: "Friendly, chatty, jokey, a bit too relaxed, calls the caller 'boss'.",
+        pickup: "Hey boss, Tobias Kent here. What can I do for you?",
         alibi: "I was snowed in at my sister's place across town all night. Didn't get out till eight this morning.",
         truth:
           "He drove to the bakery at about three a.m., after the snow had stopped, let himself in the back door with his key, emptied the till, and walked out to his van, then parked the van behind the shop at about six thirty so it looked like a normal morning. " +
@@ -503,6 +520,7 @@ export const CASES: Case[] = [
         voice: "en-US-Chirp3-HD-Leda",
         role: "Rival dog handler who shows poodles",
         style: "Prim, competitive, gossipy, calls everyone 'dear', proud of her poodles.",
+        pickup: "Pearl Whitlock speaking, dear. This whole thing is dreadful.",
         alibi: "I was in my trailer all morning, brushing my poodles. I never went near that kennel.",
         truth:
           "She was in her trailer by the parking lot all morning. She hides that she gave her own poodle a calming treat before judging, which is against show rules. " +
@@ -522,6 +540,7 @@ export const CASES: Case[] = [
         voice: "en-US-Chirp3-HD-Charon",
         role: "The show's official veterinarian",
         style: "Calm, kindly, grandfatherly, uses medical words, slightly condescending.",
+        pickup: "Doctor Amos Kline speaking. How can I assist you, detective?",
         alibi: "I was at my clinic in town treating a sick horse until seven. I didn't get to the show until seven fifteen.",
         truth:
           "He arrived at six thirty, opened the kennel with his vet keycard, and led Duchess out. She knows him and loves him, so she didn't bark. " +
@@ -543,6 +562,7 @@ export const CASES: Case[] = [
         voice: "en-US-Chirp3-HD-Puck",
         role: "Groundskeeper at the show grounds",
         style: "Young, mumbly, easily embarrassed, says 'uh' and 'honestly' a lot.",
+        pickup: "Uh, hey, this is Benny Shaw, groundskeeper. What do you need?",
         alibi: "I was mowing the far field from six o'clock. You can ask anyone, the mower's loud.",
         truth:
           "He never started the mower. He was asleep in the equipment shed until seven fifteen after a late night out, and his keycard hung on a hook inside the shed the whole time.",
@@ -587,6 +607,7 @@ export const CASES: Case[] = [
         voice: "en-US-Chirp3-HD-Puck",
         role: "The wedding DJ",
         style: "Smooth, upbeat, talks like a radio host, calls the caller 'my friend'.",
+        pickup: "Victor Lane on the mic, my friend. What's the word?",
         alibi: "I was at my booth the whole first dance. Can't leave the decks during the big moment, my friend.",
         truth:
           "The first dance was a twelve minute pre-mixed track he had queued up, so he didn't need to be at the booth. " +
@@ -608,6 +629,7 @@ export const CASES: Case[] = [
         voice: "en-US-Chirp3-HD-Orus",
         role: "Caterer and chef for the wedding",
         style: "Dramatic, proud, French-born, speaks English with the odd French word like mon dieu or non, offended by any question about his food.",
+        pickup: "Antoine Dubois speaking. Mon dieu, what a night. Go ahead, detective.",
         alibi: "I was in the kitchen plating three hundred desserts. I did not set foot in the hall.",
         truth:
           "He was mostly in the kitchen, but at about eight ten he stepped into the hall to check the wedding cake. " +
@@ -626,6 +648,7 @@ export const CASES: Case[] = [
         voice: "en-US-Chirp3-HD-Aoede",
         role: "Maid of honor and the bride's best friend",
         style: "Emotional, talkative, loyal to the bride, a bit tipsy, says 'oh my gosh'.",
+        pickup: "Oh my gosh, hi, this is Molly Price. Did you find the ring?",
         alibi: "I was right beside the bride the whole time, cheering during the first dance.",
         truth:
           "During most of the first dance she was outside in the garden, crying on the phone with her ex-boyfriend. She came back in at about eight twenty. " +

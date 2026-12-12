@@ -162,12 +162,7 @@ export class CallSession {
     this.line = s.id;
     this.setVoice(s.voice);
     const first = this.history(s.id).length === 0;
-    return this.chat(
-      first
-        ? "[Your phone rings. You pick up. The caller is a police detective. Answer the phone in character in one short sentence.]"
-        : "[The detective is calling you back. Answer in character in one short sentence.]",
-      true,
-    );
+    this.say(first ? s.pickup : `${s.name.split(" ")[0]} here again. What else, detective?`, true);
   }
 
   private toDesk(line: string) {

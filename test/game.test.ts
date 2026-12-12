@@ -17,6 +17,7 @@ describe("cases", () => {
       expect(new Set(c.suspects.map((s) => s.digit)).size).toBe(c.suspects.length);
       const voices = [SERGEANT.voice, ...c.suspects.map((s) => s.voice)];
       expect(new Set(voices).size).toBe(voices.length);
+      for (const s of c.suspects) expect(s.pickup.trim().length).toBeGreaterThan(5);
       const culprit = c.suspects.find((s) => s.id === c.culprit)!;
       expect(culprit.crackWhen && culprit.crackLine).toBeTruthy();
       expect(culprit.secret).toBeUndefined();
@@ -206,19 +207,25 @@ describe("call session", () => {
     expect(out.at(-1)).toMatchObject({ token: expect.stringContaining("can't book Felix") });
   });
 
-  it("survives an LLM failure", async () => {
+  it("uses pre-written pickup line without an LLM call and survives an LLM failure", async () => {
     const out: Outgoing[] = [];
+    let llmCalls = 0;
     const s = new CallSession({
       send: (m) => out.push(m),
       store: new MemoryStore(),
       case: violin,
       salt: "s",
       llm: async function* () {
+        llmCalls++;
         throw new Error("boom");
       },
     });
     await s.handle({ type: "setup" });
     await s.handle({ type: "dtmf", digit: "2" });
+    expect(llmCalls).toBe(0);
+    expect(out.at(-1)).toMatchObject({ type: "text", last: true, token: violin.suspects[1]!.pickup });
+    await s.handle({ type: "prompt", voicePrompt: "Where were you at nine fifteen?", last: true });
+    expect(llmCalls).toBe(1);
     expect(out.at(-1)).toMatchObject({ type: "text", last: true, token: expect.stringContaining("crackled") });
   });
 });
