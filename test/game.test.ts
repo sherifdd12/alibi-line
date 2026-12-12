@@ -5,7 +5,7 @@ import { SERGEANT } from "../src/prompts";
 import { explicitConnect, matchClues, routeDigit, routeSpeech, score } from "../src/router";
 import { CallSession, type Outgoing } from "../src/session";
 import { MemoryStore, dayNumber, mergeBoard } from "../src/store";
-import { conversationRelayTwiml, twilioSignature, validTwilioRequest } from "../src/twilio";
+import { conversationRelayTwiml, relayTicket, twilioSignature, validRelayTicket, validTwilioRequest } from "../src/twilio";
 
 const violin = caseById("violin")!;
 
@@ -112,6 +112,27 @@ describe("twilio", () => {
     const x = conversationRelayTwiml({ wsUrl: "wss://a/relay", greeting: `Tonight's "case" & more`, voice: "v", caseId: "violin" });
     expect(x).toContain("Tonight&apos;s &quot;case&quot; &amp; more");
     expect(x).toContain('<Parameter name="caseId" value="violin"/>');
+  });
+  it("signs and validates short-lived relay HMAC tickets", async () => {
+    const now = 1_800_000_000_000;
+    const t = await relayTicket("secret", now + 60_000);
+    expect(await validRelayTicket("secret", t, now)).toBe(true);
+    expect(await validRelayTicket("secret", t, now + 61_000)).toBe(false); // expired
+    expect(await validRelayTicket("other", t, now)).toBe(false); // wrong secret
+    expect(await validRelayTicket("secret", t + "x", now)).toBe(false); // tampered
+    expect(await validRelayTicket("secret", null, now)).toBe(false);
+  });
+});
+
+describe("rate limit", () => {
+  it("enforces 5 tokens per 10-minute window", async () => {
+    const store = new MemoryStore();
+    const t0 = 1_800_000_000_000;
+    for (let i = 0; i < 5; i++) {
+      expect(await store.allowRate("tok:1.2.3.4", 5, 600, t0)).toBe(true);
+    }
+    expect(await store.allowRate("tok:1.2.3.4", 5, 600, t0 + 1000)).toBe(false);
+    expect(await store.allowRate("tok:1.2.3.4", 5, 600, t0 + 600_000)).toBe(true);
   });
 });
 
@@ -227,5 +248,26 @@ describe("call session", () => {
     await s.handle({ type: "prompt", voicePrompt: "Where were you at nine fifteen?", last: true });
     expect(llmCalls).toBe(1);
     expect(out.at(-1)).toMatchObject({ type: "text", last: true, token: expect.stringContaining("crackled") });
+  });
+
+  it("ends the call automatically after max call length (10 min)", async () => {
+    const out: Outgoing[] = [];
+    const scheduled: { ms: number; fn: () => void }[] = [];
+    const s = new CallSession({
+      send: (m) => out.push(m),
+      store: new MemoryStore(),
+      case: violin,
+      salt: "s",
+      llm: fakeLlm(() => "Hm. "),
+      later: (ms, fn) => scheduled.push({ ms, fn }),
+    });
+    await s.handle({ type: "setup", from: "+15550001111" });
+    expect(scheduled).toHaveLength(1);
+    expect(scheduled[0]!.ms).toBe(10 * 60_000);
+    scheduled[0]!.fn();
+    expect(out.some((m) => m.type === "text" && m.token.includes("Ten minutes"))).toBe(true);
+    expect(scheduled).toHaveLength(2);
+    scheduled[1]!.fn();
+    expect(out.at(-1)).toMatchObject({ type: "end", handoffData: expect.stringContaining("timeout") });
   });
 });

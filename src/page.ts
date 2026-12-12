@@ -84,7 +84,10 @@ ${o.browser ? `<script src="https://cdn.jsdelivr.net/npm/@twilio/voice-sdk@2.19.
   document.getElementById('go').onclick = async () => {
     document.getElementById('go').disabled = true; st.textContent = 'Connecting…';
     try {
-      const { token } = await (await fetch('/token?id=' + id)).json();
+      const tk = window.alibiTest && window.alibiTest.testKey ? '&testKey=' + encodeURIComponent(window.alibiTest.testKey) : '';
+      const r = await fetch('/token?id=' + id + tk);
+      if (!r.ok) throw new Error(r.status === 429 ? 'Too many calls from this IP — wait a few minutes.' : 'Token HTTP ' + r.status);
+      const { token } = await r.json();
       const device = new Twilio.Device(token, { closeProtection: true });
       call = await device.connect({ params: Object.assign({ source: 'web' }, window.alibiTest || {}) });
       window.alibiCall = call;

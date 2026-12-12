@@ -22,11 +22,14 @@ export interface SessionDeps {
   ttsProvider?: string;
   /** Called with a short line for logs. */
   log?: (s: string) => void;
-  /** Schedules work after a delay (end of call after goodbye). */
+  /** Schedules work after a delay (end of call after goodbye or max call length). */
   later?: (ms: number, fn: () => void) => void;
+  /** Maximum call duration in ms before the app ends the call (default 10 minutes). */
+  maxCallMs?: number;
 }
 
 const MAX_HISTORY = 16;
+const DEFAULT_MAX_CALL_MS = 10 * 60_000;
 const FALLBACK = "Sorry, the line crackled there. Say that again?";
 
 export class CallSession {
@@ -46,11 +49,15 @@ export class CallSession {
   private abort: AbortController | null = null;
   private turn = 0;
   private now: () => Date;
+  private maxCallMs: number;
+  private ended = false;
+  private maxTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private d: SessionDeps) {
     this.c = d.case;
     this.now = d.now ?? (() => new Date());
     this.startedAt = this.now();
+    this.maxCallMs = d.maxCallMs ?? DEFAULT_MAX_CALL_MS;
   }
 
   /** Text Twilio should speak first (TwiML welcomeGreeting), for a caller we know nothing about yet. */
@@ -86,6 +93,7 @@ export class CallSession {
       this.caller = { id: await hashCaller(from, this.d.salt), name: maskName(from) };
     }
     this.d.log?.(`call ${m.callSid ?? "?"} case=${this.c.id}`);
+    this.armMaxCallTimer();
     this.setVoice(SERGEANT.voice);
     // The TwiML welcomeGreeting already played the briefing. Greet returning players.
     const p = await this.d.store.getCaller(this.caller.id);
@@ -98,6 +106,7 @@ export class CallSession {
   }
 
   private async onDigit(digit: string) {
+    if (this.ended || this.checkExpired()) return;
     if (this.now().getTime() < this.quietUntil) return;
     this.cancel();
     if (this.pendingAccuse) this.pendingAccuse = null;
@@ -105,6 +114,7 @@ export class CallSession {
   }
 
   private async onSpeech(text: string) {
+    if (this.ended || this.checkExpired()) return;
     if (this.now().getTime() < this.quietUntil) return;
     this.cancel();
     const t = text.trim();
@@ -346,8 +356,51 @@ export class CallSession {
     this.abort = null;
   }
 
-  private endSoon(ms: number) {
-    const fn = () => this.d.send({ type: "end", handoffData: JSON.stringify({ solved: this.solved }) });
+  private armMaxCallTimer() {
+    if (this.maxCallMs <= 0) return;
+    const onTimeout = () => this.endForTimeout();
+    if (this.d.later) {
+      this.d.later(this.maxCallMs, onTimeout);
+    } else {
+      this.maxTimer = setTimeout(onTimeout, this.maxCallMs);
+    }
+  }
+
+  private checkExpired(): boolean {
+    if (this.maxCallMs > 0 && this.now().getTime() - this.startedAt.getTime() >= this.maxCallMs) {
+      this.endForTimeout();
+      return true;
+    }
+    return false;
+  }
+
+  private endForTimeout() {
+    if (this.ended) return;
+    this.ended = true;
+    this.cancel();
+    this.line = null;
+    this.setVoice(SERGEANT.voice);
+    this.say("Ten minutes on the clock, detective. We have to clear this line. Call back anytime.", false);
+    this.endSoon(4500, "timeout");
+  }
+
+  close() {
+    this.ended = true;
+    this.cancel();
+    if (this.maxTimer) {
+      clearTimeout(this.maxTimer);
+      this.maxTimer = null;
+    }
+  }
+
+  private endSoon(ms: number, reason?: string) {
+    this.ended = true;
+    if (this.maxTimer) {
+      clearTimeout(this.maxTimer);
+      this.maxTimer = null;
+    }
+    const payload = reason ? { solved: this.solved, reason } : { solved: this.solved };
+    const fn = () => this.d.send({ type: "end", handoffData: JSON.stringify(payload) });
     if (this.d.later) this.d.later(ms, fn);
     else setTimeout(fn, ms);
   }

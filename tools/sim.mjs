@@ -17,9 +17,11 @@ const voiceRes = await fetch(`${base}/voice`, {
 const twiml = await voiceRes.text();
 const greeting = /welcomeGreeting="([^"]*)"/.exec(twiml)?.[1]?.replace(/&apos;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
 const caseId = /name="caseId" value="([^"]*)"/.exec(twiml)?.[1];
+const relayUrl = /url="([^"]*)"/.exec(twiml)?.[1]?.replace(/&amp;/g, "&");
+const ticket = relayUrl ? new URL(relayUrl).searchParams.get("ticket") : null;
 console.log(`\n[TwiML ${voiceRes.status}] case=${caseId}\nSERGEANT (greeting): ${greeting}\n`);
 
-const ws = new WebSocket(base.replace(/^http/, "ws") + "/relay");
+const ws = new WebSocket(base.replace(/^http/, "ws") + "/relay" + (ticket ? `?ticket=${encodeURIComponent(ticket)}` : ""));
 let voice = "sergeant";
 let line = "";
 let resolveTurn = null;

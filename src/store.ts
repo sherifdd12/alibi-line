@@ -21,11 +21,14 @@ export interface Store {
   putCaller(id: string, p: CallerProfile): Promise<void>;
   board(day: number): Promise<BoardEntry[]>;
   putBoard(day: number, entries: BoardEntry[]): Promise<void>;
+  /** Fixed-window rate limiter; returns true if allowed, false if limit exceeded. */
+  allowRate?(key: string, limit: number, windowSec: number, nowMs?: number): Promise<boolean>;
 }
 
 export class MemoryStore implements Store {
   callers = new Map<string, CallerProfile>();
   boards = new Map<number, BoardEntry[]>();
+  rates = new Map<string, number>();
   async getCaller(id: string) {
     return this.callers.get(id) ?? null;
   }
@@ -37,6 +40,14 @@ export class MemoryStore implements Store {
   }
   async putBoard(day: number, e: BoardEntry[]) {
     this.boards.set(day, e);
+  }
+  async allowRate(key: string, limit: number, windowSec: number, nowMs = Date.now()) {
+    const bucket = Math.floor(nowMs / (windowSec * 1000));
+    const k = `${key}:${bucket}`;
+    const n = this.rates.get(k) ?? 0;
+    if (n >= limit) return false;
+    this.rates.set(k, n + 1);
+    return true;
   }
 }
 
@@ -53,6 +64,14 @@ export class KvStore implements Store {
   }
   async putBoard(day: number, e: BoardEntry[]) {
     await this.kv.put(`board:${day}`, JSON.stringify(e), { expirationTtl: 60 * 60 * 24 * 30 });
+  }
+  async allowRate(key: string, limit: number, windowSec: number, nowMs = Date.now()) {
+    const bucket = Math.floor(nowMs / (windowSec * 1000));
+    const k = `rl:${key}:${bucket}`;
+    const cur = Number((await this.kv.get(k)) ?? "0");
+    if (cur >= limit) return false;
+    await this.kv.put(k, String(cur + 1), { expirationTtl: windowSec + 60 });
+    return true;
   }
 }
 

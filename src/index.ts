@@ -3,7 +3,7 @@ import { openAiCompatibleStream } from "./llm";
 import { SERGEANT } from "./prompts";
 import { CallSession } from "./session";
 import { KvStore, MemoryStore, type Store, dayNumber } from "./store";
-import { conversationRelayTwiml, validTwilioRequest } from "./twilio";
+import { conversationRelayTwiml, relayTicket, validRelayTicket, validTwilioRequest } from "./twilio";
 import { pageHtml } from "./page";
 
 export interface Env {
@@ -36,11 +36,18 @@ function todaysCase(env: Env) {
   return (env.CASE_OVERRIDE && caseById(env.CASE_OVERRIDE)) || caseForDate(new Date());
 }
 
+const relaySecretFor = (env: Env): string => env.TWILIO_AUTH_TOKEN || env.CALLER_SALT || "alibi-line";
+
+const TOKEN_RATE_LIMIT = 5;
+const TOKEN_RATE_WINDOW_SEC = 600;
+
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
 
     if (url.pathname === "/relay" && req.headers.get("upgrade")?.toLowerCase() === "websocket") {
+      const ok = await validRelayTicket(relaySecretFor(env), url.searchParams.get("ticket"));
+      if (!ok) return new Response("invalid relay ticket", { status: 403 });
       return relay(req, env, ctx);
     }
 
@@ -55,7 +62,8 @@ export default {
       // Test runs (robot detective) may pick a case; needs the admin key.
       const testCase = env.TEST_CALL_KEY && params.testKey === env.TEST_CALL_KEY ? caseById(params.testCase ?? "") : undefined;
       const c = testCase ?? todaysCase(env);
-      const wsUrl = `wss://${url.host}/relay`;
+      const ticket = await relayTicket(relaySecretFor(env), Date.now() + 5 * 60_000);
+      const wsUrl = `wss://${url.host}/relay?ticket=${encodeURIComponent(ticket)}`;
       const twiml = conversationRelayTwiml({
         wsUrl,
         greeting: CallSession.firstGreeting(c),
@@ -89,6 +97,14 @@ export default {
       if (!browserCalls(env)) return new Response("browser play is off", { status: 404 });
       const id = url.searchParams.get("id") ?? "";
       if (!/^web\d{6}$/.test(id)) return new Response("bad id", { status: 400 });
+      const isTest = !!env.TEST_CALL_KEY && (url.searchParams.get("testKey") === env.TEST_CALL_KEY || adminOk(req, env));
+      if (!isTest) {
+        const ip = req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+        const store = storeFor(env);
+        if (store.allowRate && !(await store.allowRate(`tok:${ip}`, TOKEN_RATE_LIMIT, TOKEN_RATE_WINDOW_SEC))) {
+          return new Response("too many requests", { status: 429, headers: { "retry-after": String(TOKEN_RATE_WINDOW_SEC) } });
+        }
+      }
       return Response.json({ token: await voiceToken(env, id) }, { headers: { "cache-control": "no-store" } });
     }
 
@@ -235,6 +251,7 @@ function relay(req: Request, env: Env, ctx: ExecutionContext): Response {
     ctx.waitUntil(chain);
   });
   server.addEventListener("close", () => {
+    session?.close();
     session = null;
   });
 
