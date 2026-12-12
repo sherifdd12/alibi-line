@@ -47,10 +47,20 @@ SCRIPTS = {
                     "1", "Victor, did you leave your booth during the first dance?",
                     "Your booth was empty at eight ten. The first dance was a twelve minute pre-mixed track.",
                     "Sergeant, I accuse Victor Lane. His booth was empty during the first dance, a twelve minute pre-mixed track."),
+    # For the demo video: cut in over the briefing to ask for Marco by voice, key to June,
+    # cut her off with the evidence, then accuse.
+    "demo": [(27, "say", "Put me through to Marco."), (37, "say", "Marco, who came in through the volunteer gate around noon?"),
+             (52, "key", "2"), (59, "say", "June, what time did you get to the fair today?"),
+             (67, "say", "Hold on, June. The gate scanner logged your badge at twelve ten."),
+             (87, "key", "0"),
+             (92, "say", "Sergeant, it was June Pell. The scanner logged her badge at twelve ten, so her flight story is a lie."),
+             (138, "end", "")],
 }
-CASE = sys.argv[1] if len(sys.argv) > 1 else "pie"
-SCRIPT = SCRIPTS[CASE]
-OUT = sys.argv[2] if len(sys.argv) > 2 else f"robot-{CASE}.mp3"
+NAME = sys.argv[1] if len(sys.argv) > 1 else "pie"
+CASE = {"demo": "pie"}.get(NAME, NAME)
+SCRIPT = SCRIPTS[NAME]
+OUT = sys.argv[2] if len(sys.argv) > 2 else f"robot-{NAME}.mp3"
+VIDEO_DIR = os.environ.get("ROBOT_VIDEO_DIR")  # set to keep a video of the page during the call
 
 
 def build_wav(tmp: str) -> str:
@@ -88,16 +98,18 @@ async def main():
         browser = await p.chromium.launch(args=[
             "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
             f"--use-file-for-fake-audio-capture={wav}%noloop", "--autoplay-policy=no-user-gesture-required"])
-        ctx = await browser.new_context(permissions=["microphone"])
+        ctx = await browser.new_context(permissions=["microphone"], viewport={"width": 1280, "height": 720},
+                                        **({"record_video_dir": VIDEO_DIR, "record_video_size": {"width": 1280, "height": 720}} if VIDEO_DIR else {}))
         page = await ctx.new_page()
         page.on("console", lambda m: print("  [page]", m.text) if m.type in ("error", "warning") else None)
         await page.goto(BASE + "/")
         await page.evaluate("([c, k]) => { window.alibiTest = { testCase: c, testKey: k }; }", [CASE, KEY])
+        t_click = time.time()
         await page.click("#go")
         await page.wait_for_function("window.alibiCall && window.alibiCall.status() === 'open'", timeout=30000)
         t0 = time.monotonic()
         sid = await page.evaluate("window.alibiCall.parameters.CallSid")
-        print("connected", sid)
+        print("connected", sid, f"click_to_open={time.time() - t_click:.2f}s")
         print("record:", api(f"/admin/record?sid={sid}", "POST"))
         for at, kind, text in SCRIPT:
             await asyncio.sleep(max(0, at - (time.monotonic() - t0)))

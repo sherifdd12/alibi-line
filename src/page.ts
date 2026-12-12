@@ -33,6 +33,7 @@ export function pageHtml(o: { phone: string; browser?: boolean; caseTitle: strin
   .web button { font: 600 16px ui-monospace, Consolas, monospace; border-radius:10px; border:1px solid #5a4630; background:#2a2016; color:var(--ink); padding:10px 16px; cursor:pointer; }
   .web button.go { background:var(--amber); color:#1a1209; border-color:var(--amber); }
   .web button.end { background:var(--red); border-color:var(--red); color:#fff; }
+  .web button.hit { background:var(--amber); color:#1a1209; }
   .web .pad { display:none; gap:8px; margin-top:12px; flex-wrap:wrap; }
   .web.live .pad { display:flex; }
   .web small { display:block; color:var(--dim); margin-top:8px; font-size:14px; }
@@ -92,7 +93,11 @@ ${o.browser ? `<script src="https://cdn.jsdelivr.net/npm/@twilio/voice-sdk@2.19.
       call.on('error', e => { st.textContent = 'Error: ' + e.message; });
     } catch (e) { st.textContent = 'Could not connect: ' + (e.message || e); end(); }
   };
-  box.querySelectorAll('[data-d]').forEach(b => b.onclick = () => call && call.sendDigits(b.dataset.d));
+  box.querySelectorAll('[data-d]').forEach(b => b.onclick = () => {
+    if (!call) return;
+    call.sendDigits(b.dataset.d);
+    b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 400);
+  });
   document.getElementById('end').onclick = () => call && call.disconnect();
 })();
 </script>` : ""}

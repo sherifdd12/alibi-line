@@ -150,6 +150,11 @@ describe("call session", () => {
     t = new Date(t.getTime() + 180_000);
     await s.handle({ type: "prompt", voicePrompt: "It was Felix.", last: true });
     expect(s.state.solved).toBe(true); // cracked culprit counts as evidence
+    // The verdict cannot be cut off, and the tail of a split accusation is not answered over it.
+    expect(out.at(-1)).toMatchObject({ type: "text", interruptible: false, token: expect.stringContaining("That's our crook") });
+    const n = out.length;
+    await s.handle({ type: "prompt", voicePrompt: "because the phones were dead", last: true });
+    expect(out.length).toBe(n);
     const board = await store.board(dayNumber(t));
     expect(board).toHaveLength(1);
     expect(board[0]!.name).toBe("Detective ••67");

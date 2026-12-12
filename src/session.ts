@@ -7,7 +7,7 @@ import { explicitConnect, matchClues, rankTitle, routeDigit, routeSpeech, score,
 import { type Store, dayNumber, hashCaller, maskName, mergeBoard } from "./store";
 
 export type Outgoing =
-  | { type: "text"; token: string; last: boolean; interruptible?: boolean }
+  | { type: "text"; token: string; last: boolean; interruptible?: boolean; preemptible?: boolean }
   | { type: "language"; ttsLanguage: string; ttsProvider?: string; voice: string }
   | { type: "end"; handoffData?: string };
 
@@ -37,6 +37,8 @@ export class CallSession {
   private cracked = new Set<string>();
   private pendingAccuse: Suspect | null = null;
   private strikes = 0;
+  /** Caller input before this time (ms) is ignored: the verdict is still being read out. */
+  private quietUntil = 0;
   private questions = 0;
   private startedAt: Date;
   private caller = { id: "anon", name: "Detective Anonymous" };
@@ -96,12 +98,14 @@ export class CallSession {
   }
 
   private async onDigit(digit: string) {
+    if (this.now().getTime() < this.quietUntil) return;
     this.cancel();
     if (this.pendingAccuse) this.pendingAccuse = null;
     return this.act(routeDigit(this.c, digit));
   }
 
   private async onSpeech(text: string) {
+    if (this.now().getTime() < this.quietUntil) return;
     this.cancel();
     const t = text.trim();
     if (!t) return;
@@ -194,7 +198,7 @@ export class CallSession {
       this.strikes++;
       if (this.strikes >= 2) {
         const culprit = this.c.suspects.find((x) => x.id === this.c.culprit)!;
-        this.say(
+        this.sayVerdict(
           `No, detective. ${s.name} didn't do it, and while we argued, the real crook skipped town. It was ${culprit.name}. ${this.c.solution} Case closed, the hard way. Call back tomorrow for a new one.`,
         );
         await this.recordResult(0);
@@ -215,7 +219,7 @@ export class CallSession {
     });
     this.solved = true;
     const minutes = Math.max(1, Math.round(seconds / 60));
-    this.say(
+    this.sayVerdict(
       `That's it. That's our crook. ${this.c.solution} Case closed in about ${minutes} minute${minutes === 1 ? "" : "s"} and ${this.questions} questions. ` +
         `That's ${points} points. Rank: ${rankTitle(points)}. A new case comes in at midnight. Stay on the line to keep talking, or hang up and get some sleep.`,
     );
@@ -318,6 +322,17 @@ export class CallSession {
     this.d.send({ type: "text", token: text, last: true });
     if (remember) this.history(this.line).push({ role: "assistant", content: text });
   }
+
+  /**
+   * The verdict: never cut off. Speech recognition often splits a long accusation in two, and the
+   * second half used to interrupt the result. Caller input is ignored until it has been read out.
+   */
+  private sayVerdict(text: string) {
+    this.d.send({ type: "text", token: text, last: true, interruptible: false, preemptible: false });
+    this.history(null).push({ role: "assistant", content: text });
+    this.quietUntil = this.now().getTime() + text.split(/\s+/).length * 420;
+  }
+
 
   private setVoice(voice: string) {
     if (voice === this.voice) return;

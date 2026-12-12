@@ -4,3 +4,5 @@ node_modules/
 *.log
 .secrets.env
 *.mp3
+video/build/
+*.mp4
