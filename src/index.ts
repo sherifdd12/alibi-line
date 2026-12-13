@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/cloudflare";
 import { CASES, caseById, caseForDate } from "./cases";
 import { openAiCompatibleStream } from "./llm";
 import { SERGEANT } from "./prompts";
@@ -27,6 +28,8 @@ export interface Env {
   TWIML_APP_SID?: string;
   CASE_OVERRIDE?: string;
   ALIBI?: KVNamespace;
+  /** Sentry DSN; tracing is off when unset. */
+  SENTRY_DSN?: string;
 }
 
 const memory = new MemoryStore();
@@ -41,7 +44,7 @@ const relaySecretFor = (env: Env): string => env.TWILIO_AUTH_TOKEN || env.CALLER
 const TOKEN_RATE_LIMIT = 20;
 const TOKEN_RATE_WINDOW_SEC = 600;
 
-export default {
+const handler = {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
 
@@ -122,14 +125,14 @@ export default {
     // pointing at /voice and an API key. Returns them once so the script can store them as secrets.
     if (url.pathname === "/admin/browser-setup" && req.method === "POST") {
       if (!adminOk(req, env)) return new Response("forbidden", { status: 403 });
-      const apps = (await (await twilio(env, "/Applications.json?FriendlyName=alibi-line-web")).json()) as { applications?: { sid: string }[] };
+      const apps = (await (await twilio(env, "/Applications.json?FriendlyName=alibi-line-sentry-web")).json()) as { applications?: { sid: string }[] };
       let appSid = apps.applications?.[0]?.sid;
       if (!appSid) {
-        const a = (await (await twilio(env, "/Applications.json", new URLSearchParams({ FriendlyName: "alibi-line-web", VoiceUrl: `${url.origin}/voice`, VoiceMethod: "POST" }))).json()) as Record<string, string>;
+        const a = (await (await twilio(env, "/Applications.json", new URLSearchParams({ FriendlyName: "alibi-line-sentry-web", VoiceUrl: `${url.origin}/voice`, VoiceMethod: "POST" }))).json()) as Record<string, string>;
         if (!a.sid) return Response.json({ error: "app: " + a.message }, { status: 502 });
         appSid = a.sid;
       }
-      const k = (await (await twilio(env, "/Keys.json", new URLSearchParams({ FriendlyName: "alibi-line-web" }))).json()) as Record<string, string>;
+      const k = (await (await twilio(env, "/Keys.json", new URLSearchParams({ FriendlyName: "alibi-line-sentry-web" }))).json()) as Record<string, string>;
       if (!k.sid) return Response.json({ error: "key: " + k.message }, { status: 502 });
       return Response.json({ appSid, keySid: k.sid, secret: k.secret });
     }
@@ -168,6 +171,15 @@ export default {
     return new Response("Not found", { status: 404 });
   },
 } satisfies ExportedHandler<Env>;
+
+export default Sentry.withSentry(
+  (env: Env) => ({
+    dsn: env.SENTRY_DSN,
+    enabled: !!env.SENTRY_DSN,
+    tracesSampleRate: 1.0,
+  }),
+  handler,
+);
 
 function adminOk(req: Request, env: Env): boolean {
   return !!env.TEST_CALL_KEY && req.headers.get("authorization") === `Bearer ${env.TEST_CALL_KEY}`;
@@ -253,7 +265,8 @@ function relay(req: Request, env: Env, ctx: ExecutionContext): Response {
     // Interrupts and new prompts must cancel in-flight speech immediately,
     // so they are not queued behind the current turn.
     if (msg.type === "interrupt" || msg.type === "prompt" || msg.type === "dtmf") {
-      const p = s.handle(msg).catch((e) => console.log("handle error", e));
+      // The socket outlives the upgrade request, so flush each turn's spans ourselves.
+      const p = s.handle(msg).catch((e) => { Sentry.captureException(e); console.log("handle error", e); }).then(() => Sentry.flush(3000)).then(() => undefined);
       ctx.waitUntil(p);
       return;
     }

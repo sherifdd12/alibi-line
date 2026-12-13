@@ -16,7 +16,7 @@ VOICE = "en-US-GuyNeural"
 # with it, go back to the desk and accuse. (seconds after connect, action, text/digit)
 def plan(witness, question, culprit, alibi_q, confront, accuse):
     return [(42, "key", witness), (50, "say", question), (70, "key", culprit), (78, "say", alibi_q),
-            (96, "say", confront), (116, "key", "0"), (122, "say", accuse), (160, "end", "")]
+            (96, "say", confront), (116, "key", "0"), (127, "say", accuse), (165, "end", "")]
 
 SCRIPTS = {
     "pie": plan("3", "Marco, who came in through the volunteer gate around noon?",

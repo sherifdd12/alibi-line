@@ -1,5 +1,6 @@
 // One phone call = one CallSession. Transport-agnostic: it receives parsed
 // ConversationRelay messages and emits outgoing ones through `send`.
+import * as Sentry from "@sentry/cloudflare";
 import type { Case, Suspect } from "./cases";
 import { type ChatMessage, type ChatStream, MarkerFilter } from "./llm";
 import { SERGEANT, greeting, sergeantPrompt, suspectPrompt } from "./prompts";
@@ -48,6 +49,8 @@ export class CallSession {
   private solved = false;
   private abort: AbortController | null = null;
   private turn = 0;
+  private callSid = "";
+  private lastSaid = "";
   private now: () => Date;
   private maxCallMs: number;
   private ended = false;
@@ -67,6 +70,64 @@ export class CallSession {
 
   async handle(raw: string | Record<string, unknown>): Promise<void> {
     const m = (typeof raw === "string" ? JSON.parse(raw) : raw) as Record<string, any>;
+    const isTurn = (m.type === "prompt" && m.last !== false) || m.type === "dtmf";
+    if (!isTurn) return this.dispatch(m);
+    // One agent span per caller turn: routing tools + the persona's model call nest under it.
+    const agent = this.agentName();
+    const input = m.type === "dtmf" ? `[key ${m.digit}]` : String(m.voicePrompt ?? "");
+    return Sentry.startNewTrace(() =>
+      Sentry.startSpan(
+        {
+          op: "gen_ai.invoke_agent",
+          name: `invoke_agent ${agent}`,
+          forceTransaction: true,
+          attributes: {
+            "gen_ai.operation.name": "invoke_agent",
+            "gen_ai.agent.name": agent,
+            "gen_ai.pipeline.name": `alibi-line/${this.c.id}`,
+            "gen_ai.conversation.id": this.callSid,
+            "gen_ai.input.messages": JSON.stringify([{ role: "user", content: input }]),
+            "alibi.case": this.c.id,
+            "alibi.input": m.type,
+          },
+        },
+        async (span) => {
+          await this.dispatch(m);
+          span.setAttribute("alibi.agent_after", this.agentName());
+          span.setAttribute("gen_ai.output.messages", JSON.stringify([{ role: "assistant", content: this.lastSaid }]));
+        },
+      ),
+    );
+  }
+
+  /** Who the caller is talking to right now (the persona the model plays). */
+  agentName(): string {
+    if (this.line === null) return SERGEANT.name;
+    return this.c.suspects.find((x) => x.id === this.line)?.name ?? this.line;
+  }
+
+  /** A deterministic step, traced as a tool call so it shows up next to the model calls. */
+  private tool<T>(name: string, args: unknown, fn: () => T, describe?: (r: T) => unknown): T {
+    return Sentry.startSpan(
+      {
+        op: "gen_ai.execute_tool",
+        name: `execute_tool ${name}`,
+        attributes: {
+          "gen_ai.operation.name": "execute_tool",
+          "gen_ai.tool.name": name,
+          "gen_ai.agent.name": this.agentName(),
+          "gen_ai.tool.call.arguments": JSON.stringify(args),
+        },
+      },
+      (span) => {
+        const r = fn();
+        span.setAttribute("gen_ai.tool.call.result", JSON.stringify(describe ? describe(r) : r));
+        return r;
+      },
+    );
+  }
+
+  private async dispatch(m: Record<string, any>): Promise<void> {
     switch (m.type) {
       case "setup":
         return this.onSetup(m);
@@ -88,6 +149,8 @@ export class CallSession {
   // ---------------------------------------------------------------- events
 
   private async onSetup(m: Record<string, any>) {
+    this.callSid = String(m.callSid ?? "");
+    Sentry.setConversationId?.(this.callSid || null);
     const from = String(m.from ?? "");
     if (from) {
       this.caller = { id: await hashCaller(from, this.d.salt), name: maskName(from) };
@@ -102,7 +165,7 @@ export class CallSession {
     if (this.now().getTime() < this.quietUntil) return;
     this.cancel();
     if (this.pendingAccuse) this.pendingAccuse = null;
-    return this.act(routeDigit(this.c, digit));
+    return this.act(this.tool("route_keypad", { digit }, () => routeDigit(this.c, digit), intentSummary));
   }
 
   private async onSpeech(text: string) {
@@ -116,7 +179,7 @@ export class CallSession {
       this.pendingAccuse = null;
       return this.accuse(s, t, true);
     }
-    return this.act(routeSpeech(this.c, t, this.line), t);
+    return this.act(this.tool("route_speech", { utterance: t, line: this.line }, () => routeSpeech(this.c, t, this.line), intentSummary), t);
   }
 
   private onInterrupt(spoken: string) {
@@ -175,7 +238,7 @@ export class CallSession {
 
   private async accuse(s: Suspect, reason: string, followUp = false) {
     if (this.line !== null) this.toDesk("Back at the desk.");
-    const clues = matchClues(this.c, reason);
+    const clues = this.tool("match_clues", { suspect: s.id, reason }, () => matchClues(this.c, reason), (r) => r.map((c) => c.id));
     const correct = s.id === this.c.culprit;
 
     if (followUp && clues.length === 0 && correct && !this.cracked.has(s.id)) {
@@ -193,6 +256,7 @@ export class CallSession {
 
     if (!correct) {
       this.strikes++;
+      Sentry.getActiveSpan()?.setAttributes({ "alibi.verdict": "wrong", "alibi.strikes": this.strikes });
       if (this.strikes >= 2) {
         const culprit = this.c.suspects.find((x) => x.id === this.c.culprit)!;
         this.sayVerdict(
@@ -215,6 +279,7 @@ export class CallSession {
       cracked: this.cracked.has(s.id),
     });
     this.solved = true;
+    Sentry.getActiveSpan()?.setAttributes({ "alibi.verdict": "solved", "alibi.points": points, "alibi.questions": this.questions });
     const minutes = Math.max(1, Math.round(seconds / 60));
     this.sayVerdict(
       `That's it. That's our crook. ${this.c.solution} Case closed in about ${minutes} minute${minutes === 1 ? "" : "s"} and ${this.questions} questions. ` +
@@ -274,7 +339,7 @@ export class CallSession {
     let said = "";
     let pending = "";
     try {
-      for await (const delta of this.d.llm(messages, ac.signal)) {
+      for await (const delta of this.d.llm(messages, ac.signal, this.agentName())) {
         if (myTurn !== this.turn) return;
         let clean = filter.push(delta).replace(/[*_#`~]/g, "");
         if (!clean) continue;
@@ -304,18 +369,21 @@ export class CallSession {
       if (this.abort === ac) this.abort = null;
     }
     h.push({ role: "assistant", content: said.trim() });
+    this.lastSaid = said.trim();
     if (hidden) {
       // Don't keep the stage direction as if the detective said it.
       h.splice(h.length - 2, 1);
     }
     if (speaker && filter.markers.includes("CRACKED") && speaker === this.c.culprit) {
       this.cracked.add(speaker);
+      Sentry.getActiveSpan()?.setAttribute("alibi.cracked", speaker);
       this.d.log?.(`cracked ${speaker}`);
     }
   }
 
   /** Speak a fixed line. Switchboard lines (remember=false) stay out of the chat history, or the model starts imitating them. */
   private say(text: string, remember = true) {
+    this.lastSaid = text;
     this.d.send({ type: "text", token: text, last: true });
     if (remember) this.history(this.line).push({ role: "assistant", content: text });
   }
@@ -325,6 +393,7 @@ export class CallSession {
    * second half used to interrupt the result. Caller input is ignored until it has been read out.
    */
   private sayVerdict(text: string) {
+    this.lastSaid = text;
     this.d.send({ type: "text", token: text, last: true, interruptible: false, preemptible: false });
     this.history(null).push({ role: "assistant", content: text });
     this.quietUntil = this.now().getTime() + text.split(/\s+/).length * 420;
@@ -401,4 +470,8 @@ export class CallSession {
   get state() {
     return { line: this.line, questions: this.questions, cracked: [...this.cracked], solved: this.solved, strikes: this.strikes };
   }
+}
+
+function intentSummary(i: Intent): unknown {
+  return "suspect" in i ? { kind: i.kind, suspect: i.suspect.id } : { kind: i.kind };
 }
