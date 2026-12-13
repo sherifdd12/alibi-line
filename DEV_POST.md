@@ -1,5 +1,5 @@
 ---
-title: I traced my phone-call murder mystery with Sentry and found the words my players were losing
+title: I traced my phone-call detective game with Sentry and found the words my players were losing
 published: false
 tags: devchallenge, sentrychallenge, ai, cloudflare
 ---
