@@ -76,7 +76,7 @@ export class CallSession {
     if (!isTurn) return this.dispatch(m);
     // One agent span per caller turn: routing tools + the persona's model call nest under it.
     const agent = this.agentName();
-    const input = m.type === "dtmf" ? `[key ${m.digit}]` : String(m.voicePrompt ?? "");
+    const input = m.type === "dtmf" ? `(caller pressed ${m.digit} on the keypad)` : String(m.voicePrompt ?? "");
     return Sentry.startNewTrace(() =>
       Sentry.startSpan(
         {

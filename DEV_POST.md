@@ -32,7 +32,7 @@ I used `@sentry/cloudflare` with manual Agent Tracing spans:
 | `gen_ai.execute_tool` | Each routing decision: `route_speech`, `route_keypad`, `match_clues`, and (after the fixes below) `fragment_check`. The arguments hold what the caller actually said, and the result holds where the call went. |
 | `gen_ai.chat` | The streamed model call: model, reasoning level, system prompt, input/output messages, token usage (input, output, reasoning), time to first chunk, tokens per second. |
 
-[SCREENSHOT 1: one trace in the waterfall: invoke_agent → route_speech → chat]
+![One caller turn: invoke_agent → tools → the streamed gen_ai.chat call, with model, reasoning level, tokens and cost](screenshots/1-2-carl-turn-chat-span.jpg)
 
 ## How it performs
 
@@ -42,11 +42,11 @@ From 13 model calls in a batch of robot test calls (a headless browser that play
 - **Whole model call: 0.38 s on average, 0.68 s at worst.**
 - **Tokens per turn: about 740 in, 61 out**, of which about 17 are reasoning tokens (`reasoning_effort: low`).
 - **About 90% of the input is the persona's system prompt** (case facts, the suspect's secret, speaking rules). The conversation itself is small. That's the obvious next saving: prompt caching would cut most of the input bill.
-- Cost: well under a hundredth of a cent per turn at Groq's list prices.
+- **Cost:** Sentry's Agents view estimated **$0.0035 for every model call in all the test calls behind this post** combined. A whole case costs a fraction of a cent in model time. On a phone game, the phone minutes cost far more than the AI.
 
 The routing tools show as **0.00 ms**. That's real, and it's a Cloudflare quirk worth knowing: Workers only advance the clock on I/O, so pure CPU work inside one request reads as zero time.
 
-[SCREENSHOT 2: gen_ai.chat span attributes: tokens, time to first chunk]
+![Sentry Agents overview: estimated cost, agent runs per persona, tool calls](screenshots/4a-agents-dashboard.jpg)
 
 ## What went wrong (three things)
 
@@ -88,7 +88,9 @@ The `route_speech` tool spans showed exactly what the game *received* when the r
 
 So the most important sentence in the game was split in three, the middle (the actual accusation) was lost, and the evidence half was routed as "put me through to Owen". The player hears a transfer instead of a verdict.
 
-[SCREENSHOT 3: the route_speech spans with these arguments]
+![route_speech input: only the evidence half arrived](screenshots/3a-before-route-speech-input.jpg)
+
+![route_speech output: routed as a transfer to Owen instead of an accusation](screenshots/3a-before-route-speech-output.jpg)
 
 The robot was speaking while the sergeant was still talking. Real players do that all the time. ConversationRelay's `ignoreBackchannel="true"` had been on since the first version (it stops short "uh-huh"s from interrupting the voices), and the traces pointed to it swallowing real words spoken over the game's voice too.
 
@@ -108,7 +110,9 @@ Because every span carries `gen_ai.conversation.id` = the Twilio call SID, each 
 
 That's the view I'll keep using. A call that ends without a verdict is now a query, not a mystery.
 
-[SCREENSHOT 4: Conversations / Agents view for one call]
+![Each phone call is one Conversation](screenshots/4b-conversations.jpg)
+
+One funny find here: Sentry titled several calls **"API key help"**. My keypad turns were logged as `[key 2]`, so to a summarizer the first message of the call looked like someone asking about a key. I now log them as `(caller pressed 2 on the keypad)`. That's small, but it's the same lesson as the big bug: what you log as the input *is* the input, as far as anyone reading the trace is concerned.
 
 ## What I'd tell you before you trace a voice agent
 
