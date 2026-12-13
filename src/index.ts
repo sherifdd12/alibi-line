@@ -266,7 +266,15 @@ function relay(req: Request, env: Env, ctx: ExecutionContext): Response {
     // so they are not queued behind the current turn.
     if (msg.type === "interrupt" || msg.type === "prompt" || msg.type === "dtmf") {
       // The socket outlives the upgrade request, so flush each turn's spans ourselves.
-      const p = s.handle(msg).catch((e) => { Sentry.captureException(e); console.log("handle error", e); }).then(() => Sentry.flush(3000)).then(() => undefined);
+      // The SDK disposes its client when the upgrade request ends, so each turn runs in its own
+      // short-lived Sentry scope (init, spans, flush) instead of the long-gone request's.
+      const run = () => s.handle(msg).catch((e) => { Sentry.captureException(e); console.log("handle error", e); });
+      const p = env.SENTRY_DSN
+        ? Sentry._INTERNAL_wrapRequestHandler(
+            { options: { dsn: env.SENTRY_DSN, tracesSampleRate: 1.0 }, request: req, context: ctx },
+            async () => { await run(); return new Response(null, { status: 204 }); },
+          ).then(() => undefined)
+        : run();
       ctx.waitUntil(p);
       return;
     }

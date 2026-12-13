@@ -40,6 +40,8 @@ export class CallSession {
   private histories = new Map<string, ChatMessage[]>();
   private cracked = new Set<string>();
   private pendingAccuse: Suspect | null = null;
+  /** Evidence said at the desk without a name (speech recognition split the accusation). */
+  private pendingEvidence: string | null = null;
   private strikes = 0;
   /** Caller input before this time (ms) is ignored: the verdict is still being read out. */
   private quietUntil = 0;
@@ -98,6 +100,19 @@ export class CallSession {
         },
       ),
     );
+  }
+
+  private isFragment(t: string): boolean {
+    const words = t.toLowerCase().replace(/[^a-z' ]+/g, " ").trim().split(/\s+/).filter(Boolean);
+    if (words.length === 0 || words.length > 3) return false;
+    const filler = new Set(["detective", "hey", "ok", "okay", "so", "um", "uh", "well", "and"]);
+    // At the desk, "Sergeant," is just the caller addressing her; on a suspect line it means "take me back".
+    if (this.line === null) for (const w of ["sergeant", "sarge", "malone", "dot"]) filler.add(w);
+    else {
+      const s = this.c.suspects.find((x) => x.id === this.line);
+      for (const a of s?.aliases ?? []) for (const w of a.split(" ")) filler.add(w);
+    }
+    return words.every((w) => filler.has(w));
   }
 
   /** Who the caller is talking to right now (the persona the model plays). */
@@ -174,6 +189,19 @@ export class CallSession {
     this.cancel();
     const t = text.trim();
     if (!t) return;
+    // Speech recognition splits long sentences when the caller talks over the game. A bare
+    // "Sergeant," or the suspect's own name is a fragment: answering it wastes a model call and
+    // talks over the rest of the sentence, so wait for the next fragment instead.
+    if (this.tool("fragment_check", { utterance: t, line: this.line }, () => this.isFragment(t), (r) => ({ fragment: r }))) return;
+    if (this.line === null && this.pendingEvidence) {
+      const named = routeSpeech(this.c, t, null);
+      if (named.kind === "connect" || named.kind === "accuse") {
+        const reason = `${this.pendingEvidence} ${t}`;
+        this.pendingEvidence = null;
+        return this.accuse(named.suspect, reason);
+      }
+      this.pendingEvidence = null;
+    }
     if (this.line === null && this.pendingAccuse) {
       const s = this.pendingAccuse;
       this.pendingAccuse = null;
@@ -198,6 +226,13 @@ export class CallSession {
         if (this.line === null) return this.say("You're talking to me, detective. Say a name or press a number to grill a suspect.", false);
         return this.toDesk("Back at the desk. Who's next, detective? Or are you ready to name a culprit?");
       case "connect":
+        // Evidence at the desk that names people but asks for nobody ("Owen heard the safe beep
+        // when only Carl was in the room") is half of a split accusation, not a transfer request.
+        if (this.line === null && !this.solved && utterance && !explicitConnect(utterance) && matchClues(this.c, utterance).length > 0) {
+          this.pendingEvidence = utterance;
+          Sentry.getActiveSpan()?.setAttribute("alibi.held_evidence", true);
+          return this.say("That sounds like evidence, detective. Who are you booking for it?", false);
+        }
         // After the case is closed, naming a suspect while chatting is not a request to call them.
         if ((this.solved || this.strikes >= 2) && this.line === null && !explicitConnect(utterance)) return this.chat(utterance);
         return this.connect(intent.suspect);

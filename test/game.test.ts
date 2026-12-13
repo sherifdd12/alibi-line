@@ -289,3 +289,36 @@ describe("call session", () => {
     expect(today).not.toContain("new detective");
   });
 });
+
+describe("split accusations", () => {
+  const radio = caseById("radio")!;
+  const culprit = radio.suspects.find((x) => x.id === radio.culprit)!;
+  it("ignores a bare 'Sergeant,' fragment and books the suspect named after held evidence", async () => {
+    const out: Outgoing[] = [];
+    let calls = 0;
+    const s = new CallSession({ send: (m) => out.push(m), store: new MemoryStore(), case: radio, salt: "s", llm: async function* () { calls++; yield "Mm. "; } });
+    await s.handle({ type: "setup", from: "+15551234567", callSid: "CA2" });
+    await s.handle({ type: "prompt", voicePrompt: "Sergeant,", last: true });
+    expect(out.filter((m) => m.type === "text")).toHaveLength(0);
+    await s.handle({ type: "prompt", voicePrompt: "Owen heard the safe beeps at 01:05 when only Carl was in the control room.", last: true });
+    expect(s.state.line).toBe(null);
+    const ask = out.filter((m) => m.type === "text").pop() as { token: string };
+    expect(ask.token).toContain("Who are you booking");
+    await s.handle({ type: "prompt", voicePrompt: `${culprit.name}.`, last: true });
+    const verdict = out.filter((m) => m.type === "text").pop() as { token: string };
+    expect(verdict.token).toContain("That's our crook");
+    expect(calls).toBe(0);
+  });
+  it("does not spend a model call on the suspect's own name as a fragment", async () => {
+    let calls = 0;
+    const s = new CallSession({ send: () => {}, store: new MemoryStore(), case: radio, salt: "s", llm: async function* () { calls++; yield "Mm. "; } });
+    await s.handle({ type: "setup", from: "+15551234567", callSid: "CA3" });
+    await s.handle({ type: "dtmf", digit: "2" });
+    await s.handle({ type: "prompt", voicePrompt: "Owen.", last: true });
+    expect(calls).toBe(0);
+    await s.handle({ type: "prompt", voicePrompt: "What did you hear downstairs?", last: true });
+    expect(calls).toBe(1);
+    await s.handle({ type: "prompt", voicePrompt: "Sergeant.", last: true });
+    expect(s.state.line).toBe(null);
+  });
+});
