@@ -91,7 +91,7 @@ export function conversationRelayTwiml(o: RelayOptions): string {
     dtmfDetection: "true",
     interruptible: "any",
     welcomeGreetingInterruptible: "any",
-    ignoreBackchannel: "true",
+    ignoreBackchannel: "false",
     ...(o.ttsProvider ? { ttsProvider: o.ttsProvider } : {}),
     ...(o.hints ? { hints: o.hints } : {}),
   };
