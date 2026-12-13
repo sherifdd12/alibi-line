@@ -32,7 +32,7 @@ I used `@sentry/cloudflare` with manual Agent Tracing spans:
 | `gen_ai.execute_tool` | Each routing decision: `route_speech`, `route_keypad`, `match_clues`, and (after the fixes below) `fragment_check`. The arguments hold what the caller actually said, and the result holds where the call went. |
 | `gen_ai.chat` | The streamed model call: model, reasoning level, system prompt, input/output messages, token usage (input, output, reasoning), time to first chunk, tokens per second. |
 
-![One caller turn: invoke_agent → tools → the streamed gen_ai.chat call, with model, reasoning level, tokens and cost](screenshots/1-2-carl-turn-chat-span.jpg)
+![One caller turn: invoke_agent → tools → the streamed gen_ai.chat call, with model, reasoning level, tokens and cost](https://raw.githubusercontent.com/sherifdd12/alibi-line/sentry/screenshots/1-2-carl-turn-chat-span.jpg)
 
 ## How it performs
 
@@ -46,7 +46,7 @@ From 13 model calls in a batch of robot test calls (a headless browser that play
 
 The routing tools show as **0.00 ms**. That's real, and it's a Cloudflare quirk worth knowing: Workers only advance the clock on I/O, so pure CPU work inside one request reads as zero time.
 
-![Sentry Agents overview: estimated cost, agent runs per persona, tool calls](screenshots/4a-agents-dashboard.jpg)
+![Sentry Agents overview: estimated cost, agent runs per persona, tool calls](https://raw.githubusercontent.com/sherifdd12/alibi-line/sentry/screenshots/4a-agents-dashboard.jpg)
 
 ## What went wrong (three things)
 
@@ -88,9 +88,9 @@ The `route_speech` tool spans showed exactly what the game *received* when the r
 
 So the most important sentence in the game was split in three, the middle (the actual accusation) was lost, and the evidence half was routed as "put me through to Owen". The player hears a transfer instead of a verdict.
 
-![route_speech input: only the evidence half arrived](screenshots/3a-before-route-speech-input.jpg)
+![route_speech input: only the evidence half arrived](https://raw.githubusercontent.com/sherifdd12/alibi-line/sentry/screenshots/3a-before-route-speech-input.jpg)
 
-![route_speech output: routed as a transfer to Owen instead of an accusation](screenshots/3a-before-route-speech-output.jpg)
+![route_speech output: routed as a transfer to Owen instead of an accusation](https://raw.githubusercontent.com/sherifdd12/alibi-line/sentry/screenshots/3a-before-route-speech-output.jpg)
 
 The robot was speaking while the sergeant was still talking. Real players do that all the time. ConversationRelay's `ignoreBackchannel="true"` had been on since the first version (it stops short "uh-huh"s from interrupting the voices), and the traces pointed to it swallowing real words spoken over the game's voice too.
 
@@ -110,7 +110,7 @@ Because every span carries `gen_ai.conversation.id` = the Twilio call SID, each 
 
 That's the view I'll keep using. A call that ends without a verdict is now a query, not a mystery.
 
-![Each phone call is one Conversation](screenshots/4b-conversations.jpg)
+![Each phone call is one Conversation](https://raw.githubusercontent.com/sherifdd12/alibi-line/sentry/screenshots/4b-conversations.jpg)
 
 One funny find here: Sentry titled several calls **"API key help"**. My keypad turns were logged as `[key 2]`, so to a summarizer the first message of the call looked like someone asking about a key. I now log them as `(caller pressed 2 on the keypad)`. That's small, but it's the same lesson as the big bug: what you log as the input *is* the input, as far as anyone reading the trace is concerned.
 
