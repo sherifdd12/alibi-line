@@ -97,6 +97,9 @@ The robot was speaking while the sergeant was still talking. Real players do tha
 **Fixes, each one checked by re-running the same early-talking call and reading the new trace:**
 
 1. **`ignoreBackchannel="false"`.** After the change, the same call delivered `"Sergeant, I accuse Carl Dunn."` intact, and the case was solved.
+
+![After the fix: the full accusation arrives, fragment_check and match_clues run, and the case is solved](https://raw.githubusercontent.com/sherifdd12/alibi-line/sentry/screenshots/3b-after-fix-accusation-trace.jpg)
+
 2. **A `fragment_check` tool.** A bare `"Sergeant,"` at the desk, or the suspect's own name on their line (`"Owen."`), is half a sentence, not a turn. The game now waits for the rest instead of answering it.
 3. **Hold evidence instead of transferring.** If an utterance at the desk names people *and* matches a real clue, but doesn't ask to talk to anyone, it's half of an accusation. The sergeant now asks "Who are you booking for it?" and books the next name with that evidence.
 
